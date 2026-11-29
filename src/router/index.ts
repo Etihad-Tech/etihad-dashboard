@@ -47,6 +47,11 @@ const router = createRouter({
       component: () => import('../apps/ai/views/Reyslar.vue'),
     },
     {
+      path: '/ai/majlis',
+      name: 'AiMajlis',
+      component: () => import('../apps/ai/views/Majlislar.vue'),
+    },
+    {
       path: '/ai/staff',
       name: 'AiStaff',
       component: () => import('../apps/ai/views/Staff.vue'),
