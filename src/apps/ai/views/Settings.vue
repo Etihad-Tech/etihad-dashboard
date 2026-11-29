@@ -102,6 +102,34 @@
           </button>
         </div>
       </div>
+
+      <div class="card p-5 space-y-4">
+        <h2 class="section-title">Rahmatlar kanali</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="thanksEnabled" :disabled="!thanksLoaded" />
+            Kanalga yuborish
+          </label>
+          <div class="w-full sm:w-72">
+            <label class="label" for="thanks-chat">Kanal</label>
+            <select id="thanks-chat" v-model="thanksChat" class="input" :disabled="!thanksLoaded">
+              <option :value="null">Tanlanmagan</option>
+              <option v-for="c in thanksChoices" :key="c.chat_id" :value="c.chat_id">
+                {{ c.title || c.chat_id }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="thanksMessage" class="text-sm" :class="thanksMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ thanksMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="thanksSaving || !thanksLoaded" @click="saveThanks">
+            {{ thanksSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
     </div>
   </AppShell>
 </template>
@@ -274,6 +302,66 @@ async function saveLink() {
   }
 }
 
+// The channel pilgrims' thanks are forwarded to (bot services/thanks_channel.py). Offered:
+// the channels the bot was made an admin of with the right to post.
+interface ThanksChannel { chat_id: number; title: string | null }
+const thanksEnabled = ref(true)
+const thanksChat = ref<number | null>(null)
+const thanksChannels = ref<ThanksChannel[]>([])
+const thanksSavedChat = ref<ThanksChannel | null>(null)
+const thanksLoaded = ref(false)
+const thanksSaving = ref(false)
+const thanksMessage = ref('')
+const thanksMessageType = ref<'success' | 'error'>('success')
+const thanksChoices = computed(() => {
+  const saved = thanksSavedChat.value
+  return saved && !thanksChannels.value.some((c) => c.chat_id === saved.chat_id)
+    ? [saved, ...thanksChannels.value]
+    : thanksChannels.value
+})
+
+function showThanks(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null }) {
+  thanksEnabled.value = data.is_enabled
+  thanksChat.value = data.chat_id
+  thanksSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
+}
+
+async function loadThanks() {
+  try {
+    const [settings, channels] = await Promise.all([
+      api.get('/thanks-channel'),
+      api.get('/thanks-channel/channels'),
+    ])
+    thanksChannels.value = channels.data
+    showThanks(settings.data)
+    thanksLoaded.value = true
+  } catch {
+    thanksMessage.value = 'Yuklab bo\'lmadi'
+    thanksMessageType.value = 'error'
+  }
+}
+
+async function saveThanks() {
+  thanksSaving.value = true
+  thanksMessage.value = ''
+  try {
+    const { data } = await api.put('/thanks-channel', {
+      is_enabled: thanksEnabled.value,
+      chat_id: thanksChat.value,
+    })
+    showThanks(data)
+    thanksMessage.value = 'Saqlandi'
+    thanksMessageType.value = 'success'
+    setTimeout(() => (thanksMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    thanksMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    thanksMessageType.value = 'error'
+  } finally {
+    thanksSaving.value = false
+  }
+}
+
 const promptContent = ref('')
 const saving = ref(false)
 const message = ref('')
@@ -315,5 +403,6 @@ onMounted(() => {
   loadPrayer()
   loadLeave()
   loadLink()
+  loadThanks()
 })
 </script>
