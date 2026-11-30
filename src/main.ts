@@ -66,7 +66,7 @@ import {
    // Etihad Jamoasi
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
-   faIdCard,
+   faIdCard, faBoxesStacked,
 } from '@fortawesome/free-solid-svg-icons'
 
 library.add(
@@ -83,7 +83,7 @@ library.add(
    faSliders, faChevronLeft, faChevronDown, faLanguage,
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
-   faStar, faIdCard,
+   faStar, faIdCard, faBoxesStacked,
 )
 
 const app = createApp(App)
