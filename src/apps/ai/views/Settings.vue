@@ -102,6 +102,90 @@
           </button>
         </div>
       </div>
+
+      <div class="card p-5 space-y-4">
+        <h2 class="section-title">Rahmatlar kanali</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="thanksEnabled" :disabled="!thanksLoaded" />
+            Kanalga yuborish
+          </label>
+          <div class="w-full sm:w-72">
+            <label class="label" for="thanks-chat">Kanal</label>
+            <select id="thanks-chat" v-model="thanksChat" class="input" :disabled="!thanksLoaded">
+              <option :value="null">Tanlanmagan</option>
+              <option v-for="c in thanksChoices" :key="c.chat_id" :value="c.chat_id">
+                {{ c.title || c.chat_id }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="thanksMessage" class="text-sm" :class="thanksMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ thanksMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="thanksSaving || !thanksLoaded" @click="saveThanks">
+            {{ thanksSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <h2 class="section-title">Safar oldi majlisi</h2>
+        <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+          <ToggleSwitch v-model="majlis.is_enabled" :disabled="!majlisLoaded" />
+          Guruhlarga o'zi e'lon qiladi
+        </label>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div class="w-full sm:w-72">
+            <label class="label" for="majlis-slots">Majlis vaqtlari</label>
+            <input id="majlis-slots" v-model="majlis.slots" type="text" class="input"
+              placeholder="10:00, 11:30, 14:00, 15:30" :disabled="!majlisLoaded" />
+          </div>
+          <div>
+            <label class="label" for="majlis-max">Bir majlisda</label>
+            <input id="majlis-max" v-model.number="majlis.max_people" type="number" min="1" class="input w-28"
+              :disabled="!majlisLoaded" />
+          </div>
+          <div>
+            <label class="label" for="majlis-max-pm">Tushdan keyin</label>
+            <input id="majlis-max-pm" v-model.number="majlis.max_afternoon" type="number" min="1" class="input w-28"
+              :disabled="!majlisLoaded" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div>
+            <label class="label" for="majlis-days">E'lon (kun oldin)</label>
+            <input id="majlis-days" v-model.number="majlis.announce_days" type="number" min="1" class="input w-28"
+              :disabled="!majlisLoaded" />
+          </div>
+          <div>
+            <label class="label" for="majlis-early">To'lsa (kun oldin)</label>
+            <input id="majlis-early" v-model.number="majlis.early_days" type="number" min="1" class="input w-28"
+              :disabled="!majlisLoaded" />
+          </div>
+          <div>
+            <label class="label" for="majlis-fill">To'lganlik, %</label>
+            <input id="majlis-fill" v-model.number="majlis.early_fill_pct" type="number" min="1" max="100" class="input w-28"
+              :disabled="!majlisLoaded" />
+          </div>
+          <div>
+            <label class="label" for="majlis-time">E'lon vaqti</label>
+            <input id="majlis-time" v-model="majlis.announce_time" type="time" class="input w-32"
+              :disabled="!majlisLoaded" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="majlisMessage" class="text-sm" :class="majlisMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ majlisMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="majlisSaving || !majlisLoaded" @click="saveMajlis">
+            {{ majlisSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
     </div>
   </AppShell>
 </template>
@@ -274,6 +358,66 @@ async function saveLink() {
   }
 }
 
+// The channel pilgrims' thanks are forwarded to (bot services/thanks_channel.py). Offered:
+// the channels the bot was made an admin of with the right to post.
+interface ThanksChannel { chat_id: number; title: string | null }
+const thanksEnabled = ref(true)
+const thanksChat = ref<number | null>(null)
+const thanksChannels = ref<ThanksChannel[]>([])
+const thanksSavedChat = ref<ThanksChannel | null>(null)
+const thanksLoaded = ref(false)
+const thanksSaving = ref(false)
+const thanksMessage = ref('')
+const thanksMessageType = ref<'success' | 'error'>('success')
+const thanksChoices = computed(() => {
+  const saved = thanksSavedChat.value
+  return saved && !thanksChannels.value.some((c) => c.chat_id === saved.chat_id)
+    ? [saved, ...thanksChannels.value]
+    : thanksChannels.value
+})
+
+function showThanks(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null }) {
+  thanksEnabled.value = data.is_enabled
+  thanksChat.value = data.chat_id
+  thanksSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
+}
+
+async function loadThanks() {
+  try {
+    const [settings, channels] = await Promise.all([
+      api.get('/thanks-channel'),
+      api.get('/thanks-channel/channels'),
+    ])
+    thanksChannels.value = channels.data
+    showThanks(settings.data)
+    thanksLoaded.value = true
+  } catch {
+    thanksMessage.value = 'Yuklab bo\'lmadi'
+    thanksMessageType.value = 'error'
+  }
+}
+
+async function saveThanks() {
+  thanksSaving.value = true
+  thanksMessage.value = ''
+  try {
+    const { data } = await api.put('/thanks-channel', {
+      is_enabled: thanksEnabled.value,
+      chat_id: thanksChat.value,
+    })
+    showThanks(data)
+    thanksMessage.value = 'Saqlandi'
+    thanksMessageType.value = 'success'
+    setTimeout(() => (thanksMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    thanksMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    thanksMessageType.value = 'error'
+  } finally {
+    thanksSaving.value = false
+  }
+}
+
 const promptContent = ref('')
 const saving = ref(false)
 const message = ref('')
@@ -310,10 +454,57 @@ async function savePrompt() {
   }
 }
 
+// The pre-flight meeting the bot plans from the CRM and announces itself (bot
+// services/majlis_auto.py, owner 29.11.2026). The plan itself: the Majlislar page.
+const majlis = ref({
+  is_enabled: true,
+  slots: '',
+  max_people: 65,
+  max_afternoon: 70,
+  announce_days: 2,
+  early_days: 3,
+  early_fill_pct: 90,
+  announce_time: '10:00',
+})
+const majlisLoaded = ref(false)
+const majlisSaving = ref(false)
+const majlisMessage = ref('')
+const majlisMessageType = ref<'success' | 'error'>('success')
+
+async function loadMajlis() {
+  try {
+    const { data } = await api.get('/majlis/settings')
+    majlis.value = { ...majlis.value, ...data }
+    majlisLoaded.value = true
+  } catch {
+    majlisMessage.value = 'Yuklab bo\'lmadi'
+    majlisMessageType.value = 'error'
+  }
+}
+
+async function saveMajlis() {
+  majlisSaving.value = true
+  majlisMessage.value = ''
+  try {
+    const { data } = await api.put('/majlis/settings', majlis.value)
+    majlis.value = { ...majlis.value, ...data }
+    majlisMessage.value = 'Saqlandi'
+    majlisMessageType.value = 'success'
+    setTimeout(() => (majlisMessage.value = ''), 3000)
+  } catch (e: any) {
+    majlisMessage.value = e?.response?.data?.detail || 'Xatolik yuz berdi'
+    majlisMessageType.value = 'error'
+  } finally {
+    majlisSaving.value = false
+  }
+}
+
 onMounted(() => {
+  loadMajlis()
   loadPrompt()
   loadPrayer()
   loadLeave()
   loadLink()
+  loadThanks()
 })
 </script>

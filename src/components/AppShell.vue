@@ -91,6 +91,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { to: '/ai/hotels', label: 'Mehmonxonalar', icon: 'hotel' },
     { to: '/ai/umra-dasturi', label: 'Umra dasturi', icon: 'route' },
     { to: '/ai/reyslar', label: 'Reyslar', icon: 'plane' },
+    { to: '/ai/majlis', label: 'Majlislar', icon: 'users' },
   ] },
   { title: 'Bot javoblari', items: [
     { to: '/ai/qa', label: 'Bilimlar bazasi', icon: 'circle-question' },
