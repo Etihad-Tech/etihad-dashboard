@@ -21,6 +21,30 @@
       </div>
 
       <div class="card p-5 space-y-4">
+        <h2 class="section-title">Javobdan oldin kutish</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="waitEnabled" :disabled="!waitLoaded" />
+            Ziyoratchi yozib bo'lguncha kutadi
+          </label>
+          <div>
+            <label class="label" for="wait-seconds">Soniya</label>
+            <input id="wait-seconds" v-model.number="waitSeconds" type="number" min="5" max="120"
+              class="input w-32" :disabled="!waitLoaded" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="waitMessage" class="text-sm" :class="waitMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ waitMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="waitSaving || !waitLoaded || !waitSecondsValid" @click="saveWait">
+            {{ waitSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
         <h2 class="section-title">Ertalabki namoz vaqtlari</h2>
         <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
           <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
@@ -186,15 +210,64 @@
           </button>
         </div>
       </div>
+
+      <GroupGuardCard />
     </div>
   </AppShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import GroupGuardCard from '../components/GroupGuardCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
+
+// How long the bot waits for a pilgrim to finish writing before it answers all their
+// messages once (bot services/pilgrim_wait.py, owner 02.12.2026). Off = every message is
+// answered at once, as before.
+const waitEnabled = ref(true)
+const waitSeconds = ref<number | ''>('')
+const waitLoaded = ref(false)
+const waitSaving = ref(false)
+const waitMessage = ref('')
+const waitMessageType = ref<'success' | 'error'>('success')
+const waitSecondsValid = computed(() =>
+  typeof waitSeconds.value === 'number' && Number.isInteger(waitSeconds.value)
+  && waitSeconds.value >= 5 && waitSeconds.value <= 120)
+
+async function loadWait() {
+  try {
+    const { data } = await api.get('/reply-wait')
+    waitEnabled.value = data.is_enabled
+    waitSeconds.value = data.seconds
+    waitLoaded.value = true
+  } catch {
+    waitMessage.value = 'Yuklab bo\'lmadi'
+    waitMessageType.value = 'error'
+  }
+}
+
+async function saveWait() {
+  waitSaving.value = true
+  waitMessage.value = ''
+  try {
+    const { data } = await api.put('/reply-wait', {
+      is_enabled: waitEnabled.value,
+      seconds: waitSeconds.value,
+    })
+    waitEnabled.value = data.is_enabled
+    waitSeconds.value = data.seconds
+    waitMessage.value = 'Saqlandi'
+    waitMessageType.value = 'success'
+    setTimeout(() => (waitMessage.value = ''), 3000)
+  } catch {
+    waitMessage.value = 'Xatolik yuz berdi'
+    waitMessageType.value = 'error'
+  } finally {
+    waitSaving.value = false
+  }
+}
 
 // The morning prayer-times post the bot sends to every group in Saudi (bot
 // services/prayer_post.py). The time is on the Makka clock.
@@ -502,6 +575,7 @@ async function saveMajlis() {
 onMounted(() => {
   loadMajlis()
   loadPrompt()
+  loadWait()
   loadPrayer()
   loadLeave()
   loadLink()
