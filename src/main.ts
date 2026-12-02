@@ -66,7 +66,7 @@ import {
    // Etihad Jamoasi
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
-   faIdCard,
+   faIdCard, faBoxesStacked,
    // Telegram guruhlar
    faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
 } from '@fortawesome/free-solid-svg-icons'
@@ -85,7 +85,7 @@ library.add(
    faSliders, faChevronLeft, faChevronDown, faLanguage,
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
-   faStar, faIdCard,
+   faStar, faIdCard, faBoxesStacked,
    faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
 )
 

@@ -162,6 +162,13 @@ const router = createRouter({
       name: 'TeamTemplateDetail',
       component: () => import('../apps/team/views/templates/TemplateDetail.vue'),
     },
+    // «Paketlar» (owner, 2026-11-30): which templates each CRM package carries; a new
+    // trip of the package gets them by itself (Turon's package_templates.py).
+    {
+      path: '/team/paketlar',
+      name: 'TeamPackages',
+      component: () => import('../apps/team/views/Packages.vue'),
+    },
     // «Shaxsiy kabinet» (user, 2026-11-14): what the pilgrim cabinet bot was sent, each
     // one deleted from there.
     {
