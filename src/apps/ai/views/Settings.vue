@@ -186,12 +186,15 @@
           </button>
         </div>
       </div>
+
+      <GroupGuardCard />
     </div>
   </AppShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import GroupGuardCard from '../components/GroupGuardCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
