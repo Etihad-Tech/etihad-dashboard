@@ -198,3 +198,47 @@ export const cabinet = {
   remove: async (kind: CabinetItem['kind'], id: number) =>
     (await api.post<CabinetRecall>(`/api/cabinet/sent/${kind}/${id}/delete`)).data,
 }
+
+// ── «Paketlar»: templates per CRM package, picked up by new trips (owner, 2026-11-30) ──
+/** done — the package's templates are in; waiting — the next pass puts them in; old — the
+ *  trip was made before the switch was on and is left as it is; none — the package has no
+ *  template with posts. */
+export type PackageTripState = 'done' | 'waiting' | 'old' | 'none'
+
+export interface PackageTrip {
+  trip_id: string
+  name: string
+  start_date: string | null
+  state: PackageTripState
+  imported: number[]
+}
+
+export interface PackageCard {
+  name: string
+  /** false: the CRM no longer sells it; its templates stay. */
+  in_crm: boolean
+  templates: { id: number; name: string; post_count: number }[]
+  trips: PackageTrip[]
+}
+
+export interface PackagesOverview {
+  /** The link to the AI bot (where the packages come from) is set up. */
+  configured: boolean
+  enabled: boolean
+  enabled_since: string
+  synced_at: string | null
+  packages: PackageCard[]
+  /** Upcoming trips whose package is not known — they get nothing by themselves. */
+  unknown_trips: { trip_id: string; name: string; start_date: string | null }[]
+}
+
+export const packages = {
+  overview: async () => (await api.get<PackagesOverview>('/api/packages')).data,
+  setEnabled: async (isEnabled: boolean) =>
+    (await api.put<PackagesOverview>('/api/packages/settings', { is_enabled: isEnabled })).data,
+  addTemplate: async (pkg: string, templateId: number) =>
+    (await api.post<PackagesOverview>('/api/packages/templates', { package: pkg, template_id: templateId })).data,
+  removeTemplate: async (pkg: string, templateId: number) =>
+    (await api.delete<PackagesOverview>('/api/packages/templates', { params: { package: pkg, template_id: templateId } })).data,
+  sync: async () => (await api.post<PackagesOverview>('/api/packages/sync')).data,
+}
