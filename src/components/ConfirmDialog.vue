@@ -8,7 +8,7 @@
       <div class="modal-panel bg-white rounded-2xl w-full max-w-sm shadow-xl p-5">
         <div class="flex items-start gap-3">
           <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
-            <font-awesome-icon icon="trash" class="w-4 h-4 text-rose-600" />
+            <font-awesome-icon :icon="s.icon" class="w-4 h-4 text-rose-600" />
           </div>
           <div class="min-w-0 pt-0.5">
             <h3 class="font-semibold text-gray-900">{{ s.title }}</h3>
