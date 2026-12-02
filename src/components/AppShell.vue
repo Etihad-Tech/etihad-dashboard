@@ -87,6 +87,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { to: '/ai/messages', label: 'Murojaatlar', icon: 'comments' },
   ] },
   { title: 'Safar', items: [
+    { to: '/ai/telegram-guruhlar', label: 'Telegram guruhlar', icon: 'paper-plane' },
     { to: '/ai/groups', label: 'Guruh sozlamalari', icon: 'location-dot' },
     { to: '/ai/hotels', label: 'Mehmonxonalar', icon: 'hotel' },
     { to: '/ai/umra-dasturi', label: 'Umra dasturi', icon: 'route' },

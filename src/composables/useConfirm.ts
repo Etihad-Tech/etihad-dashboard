@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   confirmText?: string
   /** Label of the dismissing button. */
   cancelText?: string
+  /** The icon beside the heading; a delete shows the bin. */
+  icon?: string
 }
 
 interface ConfirmState extends Required<ConfirmOptions> {
@@ -31,6 +33,7 @@ const state = reactive<ConfirmState>({
   message: "Bu amalni ortga qaytarib bo'lmaydi",
   confirmText: "O'chirish",
   cancelText: 'Bekor qilish',
+  icon: 'trash',
 })
 
 let resolver: ((value: boolean) => void) | null = null
@@ -42,6 +45,7 @@ function confirm(opts: ConfirmOptions = {}): Promise<boolean> {
   state.message = opts.message ?? "Bu amalni ortga qaytarib bo'lmaydi"
   state.confirmText = opts.confirmText ?? "O'chirish"
   state.cancelText = opts.cancelText ?? 'Bekor qilish'
+  state.icon = opts.icon ?? 'trash'
   state.visible = true
   return new Promise<boolean>(resolve => { resolver = resolve })
 }

@@ -67,6 +67,8 @@ import {
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
    faIdCard, faBoxesStacked,
+   // Telegram guruhlar
+   faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
 } from '@fortawesome/free-solid-svg-icons'
 
 library.add(
@@ -84,6 +86,7 @@ library.add(
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
    faStar, faIdCard, faBoxesStacked,
+   faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
 )
 
 const app = createApp(App)
