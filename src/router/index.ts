@@ -232,11 +232,14 @@ const QA_PATHS = ['/', '/ai/qa', '/ai/groups', '/ai/templates']
 
 // The OFFICE login (owner, 2026-09-17, restated the same day: «абсолютно ко всему
 // кроме блока Tizim, Sifat nazorati, Nazorat»): everything the admin sees EXCEPT
-// the Tizim block (Sozlamalar, Audit jurnali, Redis), the Nazorat panel and the
-// Sifat nazorati survey panel. Adminlar sits in the Xodimlar block, so it is OPEN
-// — a first cut closed it, and the owner sent it back. Denied as PREFIXES so a
-// new tab under /ai/nazorat is closed by default. The API denies the same routers.
-const OFIS_DENIED = ['/ai/settings', '/ai/audit-log', '/ai/redis', '/ai/nazorat', '/survey']
+// Audit jurnali, Redis, the Nazorat panel and the Sifat nazorati survey panel.
+// Adminlar sits in the Xodimlar block, so it is OPEN — a first cut closed it, and the
+// owner sent it back. Sozlamalar opened on 2026-12-04 («выводи все настройки кроме
+// системного промта … чтобы к акку офису было видно»; see and change): the page hides
+// its System prompt card from the office, and the API keeps /prompt closed. Denied as
+// PREFIXES so a new tab under /ai/nazorat is closed by default. The API denies the
+// same routers.
+const OFIS_DENIED = ['/ai/audit-log', '/ai/redis', '/ai/nazorat', '/survey']
 export function ofisAllows(path: string): boolean {
   return !OFIS_DENIED.some((p) => path === p || path.startsWith(p + '/'))
 }

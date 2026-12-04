@@ -5,7 +5,8 @@
         <h1 class="page-title">Sozlamalar</h1>
       </div>
 
-      <div class="card p-5 space-y-4">
+      <!-- Not for the office login (owner, 2026-12-04): every other card is. -->
+      <div v-if="canPrompt" class="card p-5 space-y-4">
         <h2 class="section-title">System prompt</h2>
         <textarea v-model="promptContent" rows="12" class="input resize-y" placeholder="System prompt"></textarea>
 
@@ -222,6 +223,12 @@ import GroupGuardCard from '../components/GroupGuardCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
+import { useAuthStore } from '../../../stores/auth'
+
+// The office login sees and changes every card here but the system prompt (owner,
+// 2026-12-04); the API refuses it /prompt too.
+const auth = useAuthStore()
+const canPrompt = computed(() => auth.role !== 'ofis')
 
 // How long the bot waits for a pilgrim to finish writing before it answers all their
 // messages once (bot services/pilgrim_wait.py, owner 02.12.2026). Off = every message is
@@ -574,7 +581,7 @@ async function saveMajlis() {
 
 onMounted(() => {
   loadMajlis()
-  loadPrompt()
+  if (canPrompt.value) loadPrompt()
   loadWait()
   loadPrayer()
   loadLeave()

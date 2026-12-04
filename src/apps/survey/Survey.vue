@@ -9,7 +9,12 @@
          </div>
          <div class="sn-topright">
             <span v-if="doneToday" class="sn-topstat"><Icon name="check" :size="14" /> {{ doneToday }} ta saqlangan</span>
-            <button type="button" class="sn-topbtn" @click="openReport"><Icon name="download" :size="14" /> Excel</button>
+            <button type="button" class="sn-topbtn" title="So'rovnomalar" @click="openPolls">
+               <Icon name="poll" :size="14" /><span class="sn-topbtn-label">So'rovnomalar</span>
+            </button>
+            <button type="button" class="sn-topbtn" title="Excel" @click="openReport">
+               <Icon name="download" :size="14" /><span class="sn-topbtn-xs">Excel</span>
+            </button>
             <button type="button" class="sn-topbtn" @click="logout">Chiqish</button>
          </div>
       </header>
@@ -635,6 +640,69 @@
          </div>
       </div>
 
+      <!-- ─────────── GROUP POLLS' ANSWERS (owner, 2026-12-04) ───────────
+           Etihad Jamoasi's «Javoblar» window, here for every group at once: newest
+           first, under each group, the counts at a glance; one click shows the bars and
+           who chose what. Read from Turon through the bot's API (/survey/polls). -->
+      <div v-if="pollsOpen" class="sn-modal" @click.self="closePolls">
+         <div class="sn-modal-card sn-modal-lg" role="dialog" aria-modal="true" aria-labelledby="sn-polls-title">
+            <header class="sn-modal-head">
+               <h2 id="sn-polls-title">So'rovnomalar</h2>
+               <button type="button" class="sn-iconbtn" title="Yopish" @click="closePolls"><Icon name="x" :size="16" /></button>
+            </header>
+            <div class="sn-search sn-polls-search">
+               <Icon name="search" :size="15" />
+               <input ref="pollsSearchEl" v-model="pollsSearch" placeholder="Guruh yoki savol" />
+               <span v-if="!pollsLoading && !pollsError" class="sn-side-count">{{ pollsShownCount }} ta</span>
+               <button v-if="pollsSearch" type="button" class="sn-iconbtn" title="Tozalash" @click="pollsSearch = ''">
+                  <Icon name="x" :size="14" />
+               </button>
+            </div>
+            <p v-if="pollsLoading" class="sn-empty-note">Yuklanmoqda…</p>
+            <p v-else-if="pollsError" class="sn-empty-note sn-warn-text">{{ pollsError }}</p>
+            <p v-else-if="!pollGroups.length" class="sn-empty-note">{{ pollsSearch ? 'Topilmadi' : "So'rovnoma yo'q" }}</p>
+            <div v-else class="sn-polls">
+               <section v-for="g in pollGroups" :key="g.key" class="sn-pgroup">
+                  <header class="sn-pgroup-head">
+                     <b>{{ g.title }}</b>
+                     <span>{{ tripRange(g) }}</span>
+                  </header>
+                  <article v-for="p in g.polls" :key="p.post_id" class="sn-poll" :class="{ open: isPollOpen(p) }">
+                     <button type="button" class="sn-poll-top" :disabled="!p.total" :aria-expanded="isPollOpen(p)"
+                        @click="togglePoll(p)">
+                        <span class="sn-poll-q">{{ p.question }}</span>
+                        <span class="sn-poll-meta">
+                           <template v-if="p.sent_at">{{ sentLabel(p.sent_at) }} · </template>{{ p.total ? `${p.total} ta javob` : "javob yo'q" }}
+                        </span>
+                        <span class="sn-poll-sum">
+                           <span v-for="(o, i) in p.options" :key="i" class="sn-poll-chip" :class="{ top: isTopOption(p, o) }">
+                              {{ o.text }} <b>{{ o.count }}</b>
+                           </span>
+                        </span>
+                        <Icon v-if="p.total" name="chevron" :size="16" class="sn-poll-chev" />
+                     </button>
+                     <div v-if="isPollOpen(p)" class="sn-poll-body">
+                        <p v-if="pollDetail[p.post_id]?.loading" class="sn-empty-note">Yuklanmoqda…</p>
+                        <p v-else-if="pollDetail[p.post_id]?.error" class="sn-empty-note sn-warn-text">{{ pollDetail[p.post_id]?.error }}</p>
+                        <template v-else-if="pollDetail[p.post_id]?.data">
+                           <div v-for="(o, i) in pollDetail[p.post_id]!.data!.options" :key="i" class="sn-pans">
+                              <div class="sn-pans-top">
+                                 <span class="sn-pans-text">{{ o.text }}</span>
+                                 <span class="sn-pans-num">{{ o.count }}<template v-if="pollDetail[p.post_id]!.data!.total"> · {{ share(o.count, pollDetail[p.post_id]!.data!.total) }}%</template></span>
+                              </div>
+                              <div class="sn-pans-bar"><i :style="{ width: share(o.count, pollDetail[p.post_id]!.data!.total) + '%' }"></i></div>
+                              <ul v-if="o.voters.length" class="sn-pans-names">
+                                 <li v-for="(v, k) in o.voters" :key="k">{{ v.name || '—' }}<small v-if="v.username"> @{{ v.username }}</small></li>
+                              </ul>
+                           </div>
+                        </template>
+                     </div>
+                  </article>
+               </section>
+            </div>
+         </div>
+      </div>
+
       <!-- ─────────── THE GROUP'S LIST BESIDE THE CRM'S (owner, 2026-11-10) ───────────
            Read first; nothing changes until «Tasdiqlash». Admin only. -->
       <div v-if="checkFor !== null" class="sn-modal" @click.self="closeCheck">
@@ -735,6 +803,7 @@ const PATHS: Record<string, string> = {
    download: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
    alert: 'M12 9v4M12 17h.01M10.3 3.9L2.2 18a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
    sync: 'M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4',
+   poll: 'M5 20v-8M12 20V5M19 20v-5M3 20h18',
 }
 const Icon: FunctionalComponent<{ name: string; size?: number }> = (p) =>
    h('svg', {
@@ -1753,7 +1822,8 @@ function setAns(k: string, v: any) {
  *  and a zero are different facts — one keeps the survey out of the mean, the other
  *  scores it at nothing. */
 function onKey(e: KeyboardEvent) {
-   if (!current.value || isSaved.value || importFor.value !== null || reportOpen.value || checkFor.value !== null) return
+   if (!current.value || isSaved.value || importFor.value !== null || reportOpen.value || pollsOpen.value
+      || checkFor.value !== null) return
    const tag = (e.target as HTMLElement)?.tagName
    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
    const k = focusKey.value
@@ -1957,6 +2027,106 @@ async function save() {
 // server says has saved surveys (GET /survey/report/options), with counts, and the
 // groups are TICKED (same day: «tick the needed group and download») into one file.
 // Opened on a group: that group, every month. Otherwise: the latest month, all groups.
+// ── Group polls' answers (owner, 2026-12-04) ────────────────────────────────────────
+// Turon's group polls, read through the bot's API: the list with counts at once, the
+// names of one poll when it is opened (kept, so a second open is instant).
+type PollOption = { text: string; count: number }
+type PollRow = {
+   post_id: number; chat_id: number | null; group_title: string | null; trip_name: string | null
+   trip_start_date: string | null; trip_end_date: string | null; sent_at: string | null
+   question: string; total: number; options: PollOption[]
+}
+type PollVoter = { name: string | null; username: string | null; voted_at: string | null }
+type PollFull = { total: number; options: (PollOption & { voters: PollVoter[] })[] }
+const pollsOpen = ref(false)
+const pollsLoading = ref(false)
+const pollsError = ref('')
+const pollsSearch = ref('')
+const pollsSearchEl = ref<HTMLInputElement | null>(null)
+const polls = ref<PollRow[]>([])
+const pollOpenIds = ref<number[]>([])
+const pollDetail = reactive<Record<number, { loading: boolean; error: string; data: PollFull | null }>>({})
+
+/** The polls under their group, groups in the order of their newest poll. */
+const pollGroups = computed(() => {
+   const q = pollsSearch.value.trim().toLowerCase()
+   const out: { key: string; title: string; trip_start_date: string | null; trip_end_date: string | null; polls: PollRow[] }[] = []
+   const byKey = new Map<string, (typeof out)[number]>()
+   for (const p of polls.value) {
+      const title = p.group_title || p.trip_name || String(p.chat_id ?? '')
+      if (q && !`${title} ${p.trip_name || ''} ${p.question}`.toLowerCase().includes(q)) continue
+      const key = String(p.chat_id ?? title)
+      let g = byKey.get(key)
+      if (!g) {
+         g = { key, title, trip_start_date: p.trip_start_date, trip_end_date: p.trip_end_date, polls: [] }
+         byKey.set(key, g)
+         out.push(g)
+      }
+      g.polls.push(p)
+   }
+   return out
+})
+const pollsShownCount = computed(() => pollGroups.value.reduce((n, g) => n + g.polls.length, 0))
+
+async function openPolls() {
+   // From inside a group, its polls first — the search says so and ✕ shows them all.
+   pollsSearch.value = openGroupObj.value?.title || ''
+   pollsOpen.value = true
+   pollsError.value = ''
+   pollsLoading.value = true
+   try {
+      polls.value = (await api.get('/survey/polls')).data.polls || []
+      for (const id of Object.keys(pollDetail)) delete pollDetail[Number(id)]
+      pollOpenIds.value = []
+   } catch (e) {
+      polls.value = []
+      pollsError.value = errText(e, "So'rovnomalar yuklanmadi")
+   } finally {
+      pollsLoading.value = false
+   }
+   await nextTick()
+   pollsSearchEl.value?.focus()
+}
+
+function closePolls() {
+   pollsOpen.value = false
+}
+
+const isPollOpen = (p: PollRow) => pollOpenIds.value.includes(p.post_id)
+
+async function togglePoll(p: PollRow) {
+   if (!p.total) return
+   if (isPollOpen(p)) {
+      pollOpenIds.value = pollOpenIds.value.filter((id) => id !== p.post_id)
+      return
+   }
+   pollOpenIds.value = [...pollOpenIds.value, p.post_id]
+   if (pollDetail[p.post_id]?.data) return
+   pollDetail[p.post_id] = { loading: true, error: '', data: null }
+   try {
+      pollDetail[p.post_id] = { loading: false, error: '', data: (await api.get(`/survey/polls/${p.post_id}`)).data }
+   } catch (e) {
+      pollDetail[p.post_id] = { loading: false, error: errText(e, 'Javoblar yuklanmadi'), data: null }
+   }
+}
+
+/** The option most chose — marked in the counts line; none while nobody answered. */
+function isTopOption(p: PollRow, o: PollOption) {
+   return p.total > 0 && o.count > 0 && o.count === Math.max(...p.options.map((x) => x.count))
+}
+
+function share(count: number, total: number) {
+   return total ? Math.round((count / total) * 100) : 0
+}
+
+/** When the poll went out, in the viewer's time: «25.11.2026, 20:00». */
+function sentLabel(iso: string) {
+   const d = new Date(iso)
+   if (Number.isNaN(d.getTime())) return ''
+   const p2 = (n: number) => String(n).padStart(2, '0')
+   return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())}`
+}
+
 // Month names spelled as the Nazorat panel spells them (nazorat/shared.ts UZ_MONTHS).
 const UZ_MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul',
    'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
@@ -2101,6 +2271,7 @@ function logout() {
 }
 
 function onEsc(e: KeyboardEvent) {
+   if (e.key === 'Escape' && pollsOpen.value) closePolls()
    if (e.key === 'Escape' && reportOpen.value) closeReport()
    if (e.key === 'Escape' && importFor.value !== null) closeImport()
    if (e.key === 'Escape' && checkFor.value !== null) closeCheck()
@@ -2528,6 +2699,50 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 .sn-rg-search { font-weight: 400; font-size: 13.5px; padding: 7px 10px; }
 .sn-modal-foot .sn-btn { display: inline-flex; align-items: center; gap: 6px; }
 
+/* ── group polls' answers ── */
+.sn-modal-lg { max-width: 760px; padding-bottom: 12px; }
+.sn-polls-search { margin: 0; }
+.sn-polls { display: flex; flex-direction: column; gap: 14px; max-height: min(70vh, 760px); overflow-y: auto;
+   margin: 0 -8px; padding: 0 8px 4px; }
+.sn-pgroup { display: flex; flex-direction: column; gap: 6px; }
+.sn-pgroup-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+   background: #fff; padding: 4px 2px 6px; border-bottom: 1px solid var(--line-soft); }
+.sn-pgroup-head b { font-size: 14px; font-weight: 700; }
+.sn-pgroup-head span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-poll { border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.sn-poll.open { border-color: #cfc8b8; }
+.sn-poll-top { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+   font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 12px; padding: 10px 12px;
+   cursor: pointer; }
+.sn-poll-top:hover:not(:disabled) { background: #faf9f5; }
+.sn-poll-top:disabled { cursor: default; }
+.sn-poll-top:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.sn-poll-q { grid-column: 1; font-weight: 650; font-size: 14px; overflow-wrap: anywhere; }
+.sn-poll-meta { grid-column: 1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-poll-sum { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.sn-poll-chip { font-size: 12.5px; color: var(--ink-2); background: #f3f1ea; border-radius: 999px; padding: 2px 10px;
+   overflow-wrap: anywhere; }
+.sn-poll-chip b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; margin-left: 2px; }
+.sn-poll-chip.top { background: var(--brand-tint); color: var(--brand); }
+.sn-poll-chip.top b { color: var(--brand); }
+/* Open, the bars below carry the same counts. */
+.sn-poll.open .sn-poll-sum { display: none; }
+.sn-poll-chev { grid-column: 2; grid-row: 1 / span 3; color: #8a8474; transition: transform .15s; }
+.sn-poll.open .sn-poll-chev { transform: rotate(90deg); }
+.sn-poll-body { border-top: 1px solid var(--line-soft); padding: 4px 12px 10px; }
+.sn-pans { padding: 8px 0; }
+.sn-pans + .sn-pans { border-top: 1px solid var(--line-soft); }
+.sn-pans-top { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; }
+.sn-pans-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sn-pans-num { flex-shrink: 0; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-pans-bar { height: 5px; margin-top: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.sn-pans-bar i { display: block; height: 100%; border-radius: 3px; background: var(--good); }
+.sn-pans-names { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; margin: 7px 0 0; padding: 0; }
+.sn-pans-names li { font-size: 12.5px; color: var(--ink-2); background: #faf9f6; border: 1px solid var(--line-soft);
+   border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; }
+.sn-pans-names small { color: var(--muted); font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { .sn-poll-chev { transition: none; } }
+
 /* ── narrower screens ── */
 /* Below 1360 the summary column goes; the save bar keeps the one number from it. */
 @media (max-width: 1359px) {
@@ -2549,6 +2764,7 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 @media (max-width: 560px) {
    .sn-top { padding: 0 12px; }
    .sn-topstat { display: none; }
+   .sn-topbtn-label { display: none; }
    .sn-person { padding: 14px; }
    .sn-qcard { padding: 12px 14px 14px; }
    .sn-facts { grid-template-columns: 1fr; }
@@ -2559,5 +2775,10 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
    .sn-savebar { gap: 8px; padding: 8px 8px 8px 12px; }
    .sn-savebar-ell, .sn-progress-bar { display: none !important; }
    .sn-progress { min-width: 0; }
+}
+/* A phone: the brand stays on one line beside the three buttons. */
+@media (max-width: 420px) {
+   .sn-topright { gap: 6px; }
+   .sn-topbtn-xs { display: none; }
 }
 </style>
