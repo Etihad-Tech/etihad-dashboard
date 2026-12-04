@@ -2727,7 +2727,7 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 .sn-poll-chip.top b { color: var(--brand); }
 /* Open, the bars below carry the same counts. */
 .sn-poll.open .sn-poll-sum { display: none; }
-.sn-poll-chev { grid-column: 2; grid-row: 1 / span 3; color: #b8b2a3; transition: transform .15s; }
+.sn-poll-chev { grid-column: 2; grid-row: 1 / span 3; color: #8a8474; transition: transform .15s; }
 .sn-poll.open .sn-poll-chev { transform: rotate(90deg); }
 .sn-poll-body { border-top: 1px solid var(--line-soft); padding: 4px 12px 10px; }
 .sn-pans { padding: 8px 0; }
