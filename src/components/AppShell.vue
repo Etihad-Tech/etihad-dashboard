@@ -15,9 +15,23 @@
 
       <nav class="flex-1 overflow-y-auto px-2.5 pb-4">
         <template v-for="group in visibleGroups" :key="group.title">
-          <p v-if="group.title" class="px-2.5 pt-3.5 pb-1 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{{ group.title }}</p>
+          <!-- A folded menu: each block's title opens it (one at a time); folded, it
+               says how many links it holds, and lights up when the open page is in it. -->
+          <button
+            v-if="group.title && foldable"
+            type="button"
+            class="w-full flex items-center gap-2 h-8 mt-2 px-2.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider transition-colors hover:bg-gray-100"
+            :class="!isOpen(group) && group.title === activeGroup ? 'text-amber-700' : 'text-gray-500 hover:text-gray-700'"
+            :aria-expanded="isOpen(group)"
+            @click="toggleGroup(group.title)"
+          >
+            <font-awesome-icon icon="chevron-right" class="w-2.5 h-2.5 shrink-0 transition-transform motion-reduce:transition-none" :class="isOpen(group) ? 'rotate-90' : ''" />
+            <span class="truncate">{{ group.title }}</span>
+            <span v-if="!isOpen(group)" class="ml-auto text-[11px] font-medium normal-case tracking-normal tabular-nums">{{ group.items.length }}</span>
+          </button>
+          <p v-else-if="group.title" class="px-2.5 pt-3.5 pb-1 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{{ group.title }}</p>
           <router-link
-            v-for="item in group.items"
+            v-for="item in isOpen(group) ? group.items : []"
             :key="item.to"
             :to="item.to"
             @click="sidebarOpen = false"
@@ -66,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { roleAllows } from '../router'
@@ -142,6 +156,28 @@ const activeTo = computed(() => {
   return best
 })
 const isActive = (to: string) => activeTo.value === to
+
+// FOLDED BLOCKS (owner, 2026-12-04: «сделай вид дашборда компактным так как с лево очень
+// много вкладок стало»; picked «блоки сворачиваются» over tabs on top and an icon rail):
+// the untitled top links always show, each titled block folds to its title, and the
+// block of the open page is unfolded — one block at a time. A login with a short menu
+// (qa, mingboshi…) keeps it flat: folding a handful of links only hides them.
+const FOLD_FROM = 10
+const foldable = computed(() => visibleGroups.value.reduce((n, g) => n + g.items.length, 0) > FOLD_FROM)
+
+const activeGroup = computed(() =>
+  visibleGroups.value.find(g => g.title && g.items.some(i => i.to === activeTo.value))?.title ?? null)
+// Every screen mounts its own shell, so this starts at the open page's block on each
+// navigation; a block opened by hand stays open until another is.
+const openGroup = ref<string | null>(activeGroup.value)
+watch(activeGroup, (t) => { if (t) openGroup.value = t })
+
+function isOpen(group: { title: string }) {
+  return !foldable.value || !group.title || openGroup.value === group.title
+}
+function toggleGroup(title: string) {
+  openGroup.value = openGroup.value === title ? null : title
+}
 
 const currentLabel = computed(() => {
   for (const g of NAV_GROUPS) for (const i of g.items) if (i.to === activeTo.value) return i.label
