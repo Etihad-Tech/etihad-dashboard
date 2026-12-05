@@ -162,6 +162,22 @@
           <ToggleSwitch v-model="majlis.is_enabled" :disabled="!majlisLoaded" />
           Guruhlarga o'zi e'lon qiladi
         </label>
+        <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+          <ToggleSwitch v-model="majlis.needs_confirm" :disabled="!majlisLoaded" />
+          E'londan oldin tasdiqlash
+        </label>
+        <div v-if="majlis.needs_confirm && majlisAdmins.length">
+          <p class="label">Ro'yxat kimga boradi</p>
+          <div class="flex flex-wrap gap-x-5 gap-y-2">
+            <label v-for="a in majlisAdmins" :key="a.telegram_id"
+              class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+              <input type="checkbox" class="checkbox" :disabled="!majlisLoaded"
+                :checked="majlis.confirm_admin_ids.includes(a.telegram_id)"
+                @change="toggleMajlisAdmin(a.telegram_id)" />
+              {{ a.name || a.username || ('ID ' + a.telegram_id) }}
+            </label>
+          </div>
+        </div>
         <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div class="w-full sm:w-72">
             <label class="label" for="majlis-slots">Majlis vaqtlari</label>
@@ -545,8 +561,28 @@ const majlis = ref({
   early_days: 3,
   early_fill_pct: 90,
   announce_time: '10:00',
+  needs_confirm: true,
+  confirm_admin_ids: [] as number[],
 })
 const majlisLoaded = ref(false)
+// Who gets the list to confirm (owner 05.12.2026): the active Adminlar, plus a ticked
+// one switched off since — so it can be unticked.
+const majlisAdmins = ref<{ telegram_id: number; name: string | null; username: string | null }[]>([])
+
+async function loadMajlisAdmins() {
+  try {
+    const { data } = await api.get('/admins')
+    majlisAdmins.value = (data || []).filter(
+      (a: any) => a.is_active || majlis.value.confirm_admin_ids.includes(a.telegram_id))
+  } catch {
+    majlisAdmins.value = []
+  }
+}
+
+function toggleMajlisAdmin(id: number) {
+  const ids = majlis.value.confirm_admin_ids
+  majlis.value.confirm_admin_ids = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
+}
 const majlisSaving = ref(false)
 const majlisMessage = ref('')
 const majlisMessageType = ref<'success' | 'error'>('success')
@@ -580,7 +616,7 @@ async function saveMajlis() {
 }
 
 onMounted(() => {
-  loadMajlis()
+  loadMajlis().then(loadMajlisAdmins)
   if (canPrompt.value) loadPrompt()
   loadWait()
   loadPrayer()

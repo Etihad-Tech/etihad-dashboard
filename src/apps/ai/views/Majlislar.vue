@@ -33,10 +33,22 @@
               E'lon qilindi
             </span>
             <span v-else-if="!d.bot_announces" class="chip chip-gray">Ofis e'lon qiladi</span>
-            <span v-else-if="d.announce_on" class="chip chip-blue">
-              <font-awesome-icon icon="paper-plane" class="w-3 h-3" />
-              E'lon: {{ dayLabel(d.announce_on) }}
-            </span>
+            <template v-else>
+              <span v-if="d.needs_confirm && !d.pending && d.confirmed_by" class="chip chip-green"
+                :title="d.confirmed_by">
+                <font-awesome-icon icon="check" class="w-3 h-3" />
+                Tasdiqlandi
+              </span>
+              <span v-if="d.announce_on" class="chip chip-blue">
+                <font-awesome-icon icon="paper-plane" class="w-3 h-3" />
+                E'lon: {{ dayLabel(d.announce_on) }}
+              </span>
+            </template>
+            <button v-if="d.bot_announces && d.needs_confirm && d.pending > 0" class="btn btn-primary btn-sm"
+              :disabled="confirmingDate === d.majlis_date" @click="confirmDay(d)">
+              <font-awesome-icon icon="check" class="w-3.5 h-3.5" />
+              Tasdiqlash
+            </button>
           </div>
 
           <p v-if="d.over > 0" class="text-xs text-rose-700 bg-rose-50 rounded-lg px-3 py-2">
@@ -64,6 +76,8 @@
                       <span class="text-xs text-gray-500 tabular-nums whitespace-nowrap">{{ g.people }} kishi</span>
                       <font-awesome-icon v-if="g.announce_status === 'sent'" icon="circle-check"
                         class="w-3.5 h-3.5 text-emerald-600 shrink-0" title="E'lon yuborildi" />
+                      <font-awesome-icon v-else-if="g.confirmed && !g.announced_at" icon="check"
+                        class="w-3.5 h-3.5 text-sky-600 shrink-0" title="Tasdiqlangan" />
                     </div>
                     <p v-if="g.package" class="text-xs text-gray-400 truncate">{{ g.package }}</p>
                   </div>
@@ -102,6 +116,9 @@ import { useToast } from '../../../composables/useToast'
 // The pre-flight meeting the support bot plans from the CRM and announces in the groups
 // itself (bot services/majlis_auto.py, owner 29.11.2026 — «Majlis tartibi»). The office
 // moves a group to another time, or back to «Avtomatik», until its invite is sent.
+// Owner 05.12.2026: with «E'londan oldin tasdiqlash» on, only a confirmed plan goes out —
+// «Tasdiqlash» here, or the same button under the list the bot sends the admins
+// (bot services/majlis_confirm.py). Moving a group takes its confirmation off.
 
 interface MajlisGroup {
   id: number
@@ -115,6 +132,7 @@ interface MajlisGroup {
   decided_by: 'bot' | 'office' | 'guruhlar'
   announced_at: string | null
   announce_status: 'sending' | 'sent' | 'failed' | 'absent' | null
+  confirmed: boolean
 }
 
 interface MajlisSlot { time: string; people: number; seats: number; groups: MajlisGroup[] }
@@ -129,6 +147,10 @@ interface MajlisDay {
   announce_on: string | null
   announced_at: string | null
   bot_announces: boolean
+  needs_confirm: boolean
+  pending: number
+  pending_sig: string | null
+  confirmed_by: string | null
   slots: MajlisSlot[]
 }
 
@@ -138,6 +160,7 @@ const times = ref<string[]>([])
 const loading = ref(false)
 const loadError = ref('')
 const savingId = ref<number | null>(null)
+const confirmingDate = ref<string | null>(null)
 
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
@@ -177,6 +200,20 @@ async function setTime(g: MajlisGroup, value: string) {
     await load()
   } finally {
     savingId.value = null
+  }
+}
+
+/** The day's plan as shown: the server refuses it (409) if it changed meanwhile. */
+async function confirmDay(d: MajlisDay) {
+  confirmingDate.value = d.majlis_date
+  try {
+    const { data } = await api.post(`/majlis/days/${d.majlis_date}/confirm`, { signature: d.pending_sig })
+    toast.success(data.sent ? `Tasdiqlandi · ${data.sent} ta guruhga e'lon yuborildi` : 'Tasdiqlandi')
+  } catch (e: any) {
+    toast.error(e?.response?.data?.detail || 'Xatolik yuz berdi')
+  } finally {
+    confirmingDate.value = null
+    await load()
   }
 }
 
