@@ -169,6 +169,45 @@
         </div>
       </div>
 
+      <div v-if="phonesAvailable" class="card p-5 space-y-4">
+        <h2 class="section-title">Xodimlar telefonlari</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="phonesEnabled" :disabled="!phonesLoaded" />
+            Uchishdan oldin guruhlarga yuborish
+          </label>
+          <div>
+            <label class="label" for="phones-days">Uchishdan oldin, kun</label>
+            <input id="phones-days" v-model.number="phonesDays" type="number" min="0" max="30"
+              class="input w-32" :disabled="!phonesLoaded" />
+          </div>
+          <div>
+            <label class="label" for="phones-time">Vaqt (Toshkent)</label>
+            <input id="phones-time" v-model="phonesTime" type="time" class="input w-32"
+              :disabled="!phonesLoaded" />
+          </div>
+        </div>
+        <p v-if="!phonesDaysValid" class="error-text">0 dan 30 gacha kun</p>
+        <div>
+          <label class="label" for="phones-extra">Boshqa raqamlar</label>
+          <textarea id="phones-extra" v-model="phonesExtra" rows="3" maxlength="2000"
+            class="input resize-y" placeholder="**Ofis**: +998 71 200 00 00" :disabled="!phonesLoaded"></textarea>
+        </div>
+        <div v-if="phonesPreview">
+          <p class="label">Ko'rinishi · {{ phonesWithPhone }} ta xodim raqami bilan</p>
+          <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3 text-sm text-gray-800 whitespace-pre-wrap break-words">{{ phonesPreview }}</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="phonesMessage" class="text-sm" :class="phonesMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ phonesMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="phonesSaving || !phonesLoaded || !phonesDaysValid || !phonesTime" @click="savePhones">
+            {{ phonesSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
       <div class="card p-5 space-y-4">
         <h2 class="section-title">Rahmatlar kanali</h2>
         <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -580,6 +619,77 @@ async function saveNotice() {
   }
 }
 
+// The staff's phone numbers posted to every group before its flight (bot
+// services/staff_phones.py, wishlist 10, owner 09.12.2026). The numbers are typed on the
+// Xodimlar cards; hidden against an older API without the endpoint.
+const phonesAvailable = ref(true)
+const phonesEnabled = ref(false)
+const phonesDays = ref<number | ''>(1)
+const phonesTime = ref('10:00')
+const phonesExtra = ref('')
+const phonesPreview = ref('')
+const phonesWithPhone = ref(0)
+const phonesLoaded = ref(false)
+const phonesSaving = ref(false)
+const phonesMessage = ref('')
+const phonesMessageType = ref<'success' | 'error'>('success')
+const phonesDaysValid = computed(() => Number.isInteger(phonesDays.value)
+  && (phonesDays.value as number) >= 0 && (phonesDays.value as number) <= 30)
+
+function telegramText(html: string | null): string {
+  // The post is Telegram HTML (escaped text + <b>…</b>): shown as the text a pilgrim reads.
+  if (!html) return ''
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
+}
+
+function showPhones(data: { is_enabled: boolean; days_before: number; send_time: string;
+  extra_text: string; preview: string | null; with_phone: number }) {
+  phonesEnabled.value = data.is_enabled
+  phonesDays.value = data.days_before
+  phonesTime.value = data.send_time
+  phonesExtra.value = data.extra_text || ''
+  phonesPreview.value = telegramText(data.preview)
+  phonesWithPhone.value = data.with_phone
+}
+
+async function loadPhones() {
+  try {
+    const { data } = await api.get('/staff-phones')
+    showPhones(data)
+    phonesLoaded.value = true
+  } catch (e: any) {
+    if (e?.response?.status === 404) {
+      phonesAvailable.value = false
+      return
+    }
+    phonesMessage.value = "Yuklab bo'lmadi"
+    phonesMessageType.value = 'error'
+  }
+}
+
+async function savePhones() {
+  phonesSaving.value = true
+  phonesMessage.value = ''
+  try {
+    const { data } = await api.put('/staff-phones', {
+      is_enabled: phonesEnabled.value,
+      days_before: phonesDays.value,
+      send_time: phonesTime.value,
+      extra_text: phonesExtra.value,
+    })
+    showPhones(data)
+    phonesMessage.value = 'Saqlandi'
+    phonesMessageType.value = 'success'
+    setTimeout(() => (phonesMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    phonesMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    phonesMessageType.value = 'error'
+  } finally {
+    phonesSaving.value = false
+  }
+}
+
 // The channel pilgrims' thanks are forwarded to (bot services/thanks_channel.py). Offered:
 // the channels the bot was made an admin of with the right to post.
 interface ThanksChannel { chat_id: number; title: string | null }
@@ -749,6 +859,7 @@ onMounted(() => {
   loadLeave()
   loadLink()
   loadNotice()
+  loadPhones()
   loadThanks()
 })
 </script>
