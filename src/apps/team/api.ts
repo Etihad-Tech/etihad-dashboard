@@ -25,6 +25,18 @@ export interface TripCounts { participants: number; posts: number; pending: numb
 export type TopicSlot = null | 0 | 1 | 2
 export const CABINET_ONLY: TopicSlot = 0
 
+/** A template post's part of the trip (Turon template_sections, owner 2026-12-09): before
+ *  the flight, Madina, Makka, the way home. null = «Kun bo'yicha», an absolute day. */
+export type Section = 'oldin' | 'madina' | 'makka' | 'qaytish'
+
+/** A trip's or a template's city days: which trip days are Madina and which Makka. */
+export interface DayMap {
+  madina_start_day: number
+  madina_end_day: number
+  makka_start_day: number
+  makka_end_day: number
+}
+
 export interface Post {
   id: number
   trip_id?: string
@@ -42,6 +54,10 @@ export interface Post {
   to_cabinet: boolean | null
   poll_options: string | null
   sort_order: number
+  // template posts, on a Turon that knows sections (absent on an older one)
+  section?: Section | null
+  /** The day inside the section: «oldin» 0 = the flight day, N = N days before; else 1+. */
+  section_day?: number | null
   // trip posts only
   is_sent?: boolean
   delay_minutes?: number
@@ -56,13 +72,24 @@ export interface PollResults {
   options: { text: string; count: number; voters: { name: string | null; username: string | null; voted_at: string }[] }[]
 }
 
-export interface Template {
+export interface Template extends Partial<DayMap> {
   id: number
   name: string
   description: string | null
   to_cabinet: boolean | null
   created_at: string
   post_count?: number
+  /** Posts still «Kun bo'yicha». Absent = a Turon without sections: their UI stays hidden. */
+  by_day_count?: number
+}
+
+/** What «Bo'limlarga ajratish» does (or, as a dry run, would do) to a template's
+ *  «Kun bo'yicha» posts; `left` stay by day (a day no section holds). */
+export interface SectionSplit {
+  counts: Record<Section, number>
+  left: number
+  changed: number
+  dry_run: boolean
 }
 
 export interface Participant {
@@ -103,7 +130,8 @@ export interface BulkResult { done: number[]; skipped: { id: number; reason: str
 
 export type PostKind = 'trip' | 'template'
 export type PostFields = Partial<Pick<Post,
-  'day_number' | 'message_text' | 'scheduled_time' | 'send_mode' | 'topic_slot' | 'to_cabinet' | 'pin_message' | 'is_active'>>
+  'day_number' | 'message_text' | 'scheduled_time' | 'send_mode' | 'topic_slot' | 'to_cabinet' | 'pin_message' | 'is_active'
+  | 'section' | 'section_day'>>
 
 /** The server's own words for a refused request, or a plain fallback. */
 export function errorText(e: unknown, fallback = 'Xatolik yuz berdi'): string {
@@ -155,6 +183,8 @@ export const templates = {
   copy: async (id: number, name: string) => (await api.post<Template>(`/api/templates/${id}/copy`, { name })).data,
   remove: async (id: number) => { await api.delete(`/api/templates/${id}`) },
   importTo: async (id: number, tripId: string) => { await api.post(`/api/templates/${id}/import/${tripId}`) },
+  splitSections: async (id: number, dryRun: boolean) =>
+    (await api.post<SectionSplit>(`/api/templates/${id}/sections/split`, { dry_run: dryRun })).data,
 }
 
 // ── the feedback questionnaire ───────────────────────────────────────────────────

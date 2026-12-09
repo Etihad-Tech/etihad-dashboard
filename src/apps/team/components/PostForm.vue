@@ -6,16 +6,32 @@
 
     <form id="post-form" class="space-y-4" @submit.prevent="save">
       <fieldset :disabled="locked" class="space-y-4">
+        <div v-if="bySection">
+          <span class="label">Bo'lim</span>
+          <div class="seg flex-wrap">
+            <button v-for="o in placeChoicesBySection" :key="String(o.value)" type="button" class="seg-btn whitespace-nowrap"
+              :class="{ 'seg-btn-on': place.section === o.value }" @click="pickPlace(o.value)">
+              {{ o.label }}
+            </button>
+          </div>
+        </div>
         <div class="grid grid-cols-[6rem_8rem_1fr] gap-3 items-end">
           <div>
-            <label class="label" for="pf-day">Kun</label>
-            <input id="pf-day" v-model.number="form.day_number" type="number" min="0" max="365" class="input tabular-nums" required />
+            <template v-if="bySection && place.section">
+              <label class="label whitespace-nowrap" for="pf-day">{{ place.section === 'oldin' ? 'Necha kun oldin' : 'Kun' }}</label>
+              <input id="pf-day" v-model.number="place.k" type="number" :min="minDay(place.section)" max="365" class="input tabular-nums" required />
+            </template>
+            <template v-else>
+              <label class="label" for="pf-day">Kun</label>
+              <input id="pf-day" v-model.number="form.day_number" type="number" min="0" max="365" class="input tabular-nums" required />
+            </template>
           </div>
           <div>
             <label class="label" for="pf-time">Vaqt</label>
             <input id="pf-time" v-model="form.scheduled_time" type="time" :step="form.scheduled_time.length > 5 ? 1 : 60" class="input tabular-nums" required />
           </div>
-          <p class="text-sm text-gray-500 pb-2 truncate">
+          <p v-if="bySection" class="text-sm font-medium text-gray-700 pb-2 truncate max-md:col-span-full max-md:-mt-1 max-md:pb-0">{{ placeText }}</p>
+          <p v-else class="text-sm text-gray-500 pb-2 truncate">
             {{ dayHint }}
             <span v-if="post?.delay_minutes" class="text-amber-700 font-medium"> · {{ fmtDelay(post.delay_minutes) }}</span>
           </p>
@@ -131,8 +147,12 @@ import BaseModal from '../../../components/BaseModal.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import { useConfirm } from '../../../composables/useConfirm'
 import { useToast } from '../../../composables/useToast'
-import { errorText, posts as postsApi, type PollResults, type Post, type PostButton, type PostFields, type PostKind, type TopicSlot, type Trip } from '../api'
+import {
+  errorText, posts as postsApi, type DayMap, type PollResults, type Post, type PostButton, type PostFields, type PostKind,
+  type Section, type TopicSlot, type Trip,
+} from '../api'
 import { CABINET_CHOICES, NEW_POST_PLACE, cabinetChoiceOf, dayDate, fmtDate, fmtDelay, mediaInfo, pollOptions, topicLabel, tripTopics } from '../format'
+import { DEFAULT_MAP, SECTION_LABEL, classify, cityOrder, minDay, postDayText, sectionOrder, sectionText, tripDay } from '../sections'
 
 // Every setting of one post on one screen (owner, 2026-11-10) — the bot spreads them over
 // a screen per flag. Media stays with the bot (it is the bot's own Telegram file);
@@ -148,6 +168,9 @@ const props = defineProps<{
   templateCabinetDefault?: boolean | null
   /** A new post's day: the day the list is filtered to. */
   defaultDay?: number | null
+  /** A template post is written into a section (the server knows them); the template's map. */
+  sections?: boolean
+  dayMap?: DayMap | null
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const toast = useToast()
@@ -162,6 +185,10 @@ const form = reactive({
   is_active: true,
   send_mode: 'scheduled' as 'scheduled' | 'now',
 })
+/** A template post's section and the day inside it; section null = «Kun bo'yicha». */
+const place = reactive({ section: null as Section | null, k: 1 })
+const bySection = computed(() => props.kind === 'template' && !!props.sections)
+const dayMap = computed(() => props.dayMap ?? DEFAULT_MAP)
 /** to_cabinet as stored: null = follow the template (a template post only). */
 const toCabinet = ref<boolean | null>(false)
 const buttons = ref<PostButton[]>([])
@@ -197,6 +224,9 @@ watch(() => props.open, async (v) => {
   form.pin_message = p?.pin_message ?? false
   form.is_active = p?.is_active ?? true
   form.send_mode = p?.send_mode ?? 'scheduled'
+  // a new post goes into the first city the template visits
+  place.section = p ? p.section ?? null : cityOrder(dayMap.value)[0]!
+  place.k = p?.section_day ?? 1
   toCabinet.value = !p ? NEW_POST_PLACE.to_cabinet! : props.kind === 'trip' ? !!p.to_cabinet : p.to_cabinet
   buttons.value = []
   savedButtons.value = '[]'
@@ -216,7 +246,7 @@ watch(() => props.open, async (v) => {
   }
 })
 
-const title = computed(() => (props.post ? `${props.post.day_number}-kun · ${props.post.scheduled_time.slice(0, 5)}` : 'Yangi post'))
+const title = computed(() => (props.post ? `${postDayText(props.post)} · ${props.post.scheduled_time.slice(0, 5)}` : 'Yangi post'))
 const locked = computed(() => !!props.post?.is_sent)
 const options = computed(() => (props.post ? pollOptions(props.post) : []))
 const isPoll = computed(() => options.value.length > 0)
@@ -236,6 +266,32 @@ const dayHint = computed(() => {
   const d = dayDate(props.trip.start_date, Number(form.day_number))
   return d ? fmtDate(d, true) : ''
 })
+
+const placeChoicesBySection = computed(() => [
+  ...sectionOrder(dayMap.value).map(v => ({ value: v as Section | null, label: SECTION_LABEL[v] })),
+  { value: null, label: SECTION_LABEL.kun },
+])
+/** «Madina 2-kun» — what the day field means. */
+const placeText = computed(() => {
+  const k = Number(place.k)
+  return place.section && Number.isInteger(k) && k >= minDay(place.section) ? sectionText(place.section, k) : ''
+})
+
+/** Another section keeps the post's day where it can: «Kun bo'yicha» takes the day the
+ *  section has on the template's map, a section takes the day's place in it. */
+function pickPlace(v: Section | null) {
+  if (v === place.section) return
+  const k = Number(place.k) || 0
+  if (v === null) {
+    if (place.section) form.day_number = Math.max(0, tripDay(place.section, Math.max(k, minDay(place.section)), dayMap.value))
+  } else if (place.section === null) {
+    const c = classify(Number(form.day_number) || 0, dayMap.value)
+    place.k = c && c.section === v ? c.k : minDay(v)
+  } else {
+    place.k = Math.max(minDay(v), k)
+  }
+  place.section = v
+}
 
 /** Why «Faqat kabinetga» cannot be chosen for this post, or ''. The pilgrim bot takes the
  *  text and, since 2026-11-11, the media too; the post's buttons do not reach it. */
@@ -276,6 +332,12 @@ function pickCabinet(key: string) {
 function fields(): PostFields {
   const f: PostFields = { ...form, day_number: Number(form.day_number) }
   if (!isPoll.value) f.to_cabinet = toCabinet.value
+  if (bySection.value) {
+    // the server gives a post in a section its day from the template's map
+    f.section = place.section
+    f.section_day = place.section ? Number(place.k) : null
+    if (place.section) delete f.day_number
+  }
   return f
 }
 
