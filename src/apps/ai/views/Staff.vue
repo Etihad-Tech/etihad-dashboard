@@ -31,7 +31,7 @@
                   <span v-if="s.name" class="text-gray-400 font-normal">· {{ s.name }}</span>
                 </p>
                 <p class="text-xs text-gray-500 truncate">
-                  {{ roleMeta(s.role).label }}<span v-if="s.telegram_id"> · ID {{ s.telegram_id }}</span>
+                  {{ roleMeta(s.role).label }}<span v-if="s.phone"> · {{ s.phone }}</span><span v-if="s.telegram_id"> · ID {{ s.telegram_id }}</span>
                 </p>
               </div>
               <ToggleSwitch :model-value="s.is_active" :title="s.is_active ? 'Faol' : 'Nofaol'" @update:model-value="toggleActive(s)" />
@@ -70,9 +70,15 @@
           </select>
         </div>
       </div>
-      <div>
-        <label class="label">Telegram ID</label>
-        <input v-model.number="form.telegram_id" type="number" placeholder="123456789" class="input" />
+      <div :class="phoneOn ? 'grid grid-cols-2 gap-3' : ''">
+        <div v-if="phoneOn">
+          <label class="label">Telefon</label>
+          <input v-model="form.phone" type="tel" placeholder="+966 50 123 45 67" class="input" />
+        </div>
+        <div>
+          <label class="label">Telegram ID</label>
+          <input v-model.number="form.telegram_id" type="number" placeholder="123456789" class="input" />
+        </div>
       </div>
       <p v-if="formError" class="error-text">{{ formError }}</p>
       <template #footer>
@@ -105,6 +111,9 @@ interface Staff {
   // DM work even when the bot has never seen this person post, and survives a username
   // change. Without it the bot can only reach people who pressed /start themselves.
   telegram_id: number | null
+  // The number the bot posts to every group before its flight (Sozlamalar «Xodimlar
+  // telefonlari», bot #382). Absent on an older API -> the field is hidden.
+  phone?: string | null
   is_active: boolean
 }
 
@@ -157,12 +166,14 @@ const modalEditId = ref<number | null>(null)
 const formError = ref('')
 const form = ref<{
   username: string; name: string; role: string; location: string; telegram_id: number | null
-}>({ username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null })
+  phone: string
+}>({ username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '' })
+const phoneOn = computed(() => staff.value.length === 0 || staff.value.some(s => 'phone' in s))
 
 function openAdd() {
   modalEditId.value = null
   formError.value = ''
-  form.value = { username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null }
+  form.value = { username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '' }
   modalOpen.value = true
 }
 
@@ -171,7 +182,7 @@ function openEdit(s: Staff) {
   formError.value = ''
   form.value = {
     username: s.username, name: s.name || '', role: s.role, location: s.location,
-    telegram_id: s.telegram_id ?? null,
+    telegram_id: s.telegram_id ?? null, phone: s.phone || '',
   }
   modalOpen.value = true
 }
@@ -193,6 +204,8 @@ async function saveModal() {
     // 0 clears it on the server ("send a value to set, 0 to clear"), so an emptied
     // field removes the stored id instead of silently keeping the old one.
     telegram_id: form.value.telegram_id || 0,
+    // "" clears it on the server, like the id's 0.
+    ...(phoneOn.value ? { phone: form.value.phone.trim() } : {}),
   }
   try {
     if (modalEditId.value) {
@@ -205,8 +218,9 @@ async function saveModal() {
     }
     toast.success(modalEditId.value ? 'Yangilandi' : "Qo'shildi")
     closeModal()
-  } catch {
-    formError.value = 'Saqlanmadi'
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    formError.value = typeof detail === 'string' ? detail : 'Saqlanmadi'
   } finally {
     saving.value = false
   }

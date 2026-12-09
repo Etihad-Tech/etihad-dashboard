@@ -115,15 +115,95 @@
               placeholder="ixtiyoriy" class="input w-32" :disabled="!linkLoaded || !linkChat"
               @change="takeTopicLink" />
           </div>
+          <div v-if="linkDays !== null">
+            <label class="label" for="link-days">Ochilgandan keyin, kun</label>
+            <input id="link-days" v-model.number="linkDays" type="number" min="0" max="60"
+              class="input w-32" :disabled="!linkLoaded" />
+          </div>
         </div>
         <p v-if="!linkTopicValid" class="error-text">Mavzu ID son bo'lsin</p>
+        <p v-else-if="!linkDaysValid" class="error-text">0 dan 60 gacha kun</p>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
           <span v-if="linkMessage" class="text-sm" :class="linkMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
             {{ linkMessage }}
           </span>
-          <button class="btn btn-primary" :disabled="linkSaving || !linkLoaded || !linkTopicValid" @click="saveLink">
+          <button class="btn btn-primary" :disabled="linkSaving || !linkLoaded || !linkTopicValid || !linkDaysValid" @click="saveLink">
             {{ linkSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="noticeAvailable" class="card p-5 space-y-4">
+        <h2 class="section-title">Ellikboshi tayinlanishi</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="noticeEnabled" :disabled="!noticeLoaded" />
+            Xodimlar guruhiga xabar berish
+          </label>
+          <div class="w-full sm:w-72">
+            <label class="label" for="notice-chat">Guruh</label>
+            <select id="notice-chat" v-model="noticeChat" class="input" :disabled="!noticeLoaded">
+              <option :value="null">Tanlanmagan</option>
+              <option v-for="c in noticeChoices" :key="c.chat_id" :value="c.chat_id">
+                {{ c.title || c.chat_id }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="notice-topic">Mavzu (topic) ID</label>
+            <input id="notice-topic" v-model.trim="noticeTopic" type="text" inputmode="numeric"
+              placeholder="ixtiyoriy" class="input w-32" :disabled="!noticeLoaded || !noticeChat"
+              @change="takeNoticeTopicLink" />
+          </div>
+        </div>
+        <p v-if="!noticeTopicValid" class="error-text">Mavzu ID son bo'lsin</p>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="noticeMessage" class="text-sm" :class="noticeMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ noticeMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="noticeSaving || !noticeLoaded || !noticeTopicValid" @click="saveNotice">
+            {{ noticeSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="phonesAvailable" class="card p-5 space-y-4">
+        <h2 class="section-title">Xodimlar telefonlari</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="phonesEnabled" :disabled="!phonesLoaded" />
+            Uchishdan oldin guruhlarga yuborish
+          </label>
+          <div>
+            <label class="label" for="phones-days">Uchishdan oldin, kun</label>
+            <input id="phones-days" v-model.number="phonesDays" type="number" min="0" max="30"
+              class="input w-32" :disabled="!phonesLoaded" />
+          </div>
+          <div>
+            <label class="label" for="phones-time">Vaqt (Toshkent)</label>
+            <input id="phones-time" v-model="phonesTime" type="time" class="input w-32"
+              :disabled="!phonesLoaded" />
+          </div>
+        </div>
+        <p v-if="!phonesDaysValid" class="error-text">0 dan 30 gacha kun</p>
+        <div>
+          <label class="label" for="phones-extra">Boshqa raqamlar</label>
+          <textarea id="phones-extra" v-model="phonesExtra" rows="3" maxlength="2000"
+            class="input resize-y" placeholder="**Ofis**: +998 71 200 00 00" :disabled="!phonesLoaded"></textarea>
+        </div>
+        <div v-if="phonesPreview">
+          <p class="label">Ko'rinishi · {{ phonesWithPhone }} ta xodim raqami bilan</p>
+          <div class="rounded-lg bg-gray-50 border border-gray-100 px-4 py-3 text-sm text-gray-800 whitespace-pre-wrap break-words">{{ phonesPreview }}</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="phonesMessage" class="text-sm" :class="phonesMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ phonesMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="phonesSaving || !phonesLoaded || !phonesDaysValid || !phonesTime" @click="savePhones">
+            {{ phonesSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
           </button>
         </div>
       </div>
@@ -410,8 +490,15 @@ function takeTopicLink() {
   if (linkChoices.value.some((c) => c.chat_id === chat)) linkChat.value = chat
 }
 
-function showLink(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null }) {
+// Days after a group opened before its link goes out (bot 096). null = an older API
+// without it: the field is not shown and not sent.
+const linkDays = ref<number | null>(null)
+const linkDaysValid = computed(() => linkDays.value === null
+  || (Number.isInteger(linkDays.value) && linkDays.value >= 0 && linkDays.value <= 60))
+
+function showLink(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null; delay_days?: number }) {
   linkEnabled.value = data.is_enabled
+  linkDays.value = typeof data.delay_days === 'number' ? data.delay_days : null
   linkChat.value = data.chat_id
   linkTopic.value = data.topic_id ? String(data.topic_id) : ''
   linkSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
@@ -440,6 +527,7 @@ async function saveLink() {
       is_enabled: linkEnabled.value,
       chat_id: linkChat.value,
       topic_id: linkChat.value && linkTopic.value ? Number(linkTopic.value) : null,
+      ...(linkDays.value === null ? {} : { delay_days: linkDays.value }),
     })
     showLink(data)
     linkMessage.value = 'Saqlandi'
@@ -451,6 +539,154 @@ async function saveLink() {
     linkMessageType.value = 'error'
   } finally {
     linkSaving.value = false
+  }
+}
+
+// Where the bot tells the staff which ellikboshi was assigned to which group (bot
+// services/ellikboshi_assign_notice.py, owner 09.12.2026). Same choice as the links card;
+// hidden against an older API without the endpoint.
+const noticeAvailable = ref(true)
+const noticeEnabled = ref(true)
+const noticeChat = ref<number | null>(null)
+const noticeTopic = ref('')
+const noticeChats = ref<LinkChat[]>([])
+const noticeSavedChat = ref<LinkChat | null>(null)
+const noticeLoaded = ref(false)
+const noticeSaving = ref(false)
+const noticeMessage = ref('')
+const noticeMessageType = ref<'success' | 'error'>('success')
+const noticeTopicValid = computed(() => noticeTopic.value === '' || /^[1-9]\d{0,9}$/.test(noticeTopic.value))
+const noticeChoices = computed(() => {
+  const saved = noticeSavedChat.value
+  return saved && !noticeChats.value.some((c) => c.chat_id === saved.chat_id)
+    ? [saved, ...noticeChats.value]
+    : noticeChats.value
+})
+
+function takeNoticeTopicLink() {
+  const m = TOPIC_LINK.exec(noticeTopic.value)
+  if (!m) return
+  noticeTopic.value = m[2]
+  const chat = Number(`-100${m[1]}`)
+  if (noticeChoices.value.some((c) => c.chat_id === chat)) noticeChat.value = chat
+}
+
+function showNotice(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null }) {
+  noticeEnabled.value = data.is_enabled
+  noticeChat.value = data.chat_id
+  noticeTopic.value = data.topic_id ? String(data.topic_id) : ''
+  noticeSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
+}
+
+async function loadNotice() {
+  try {
+    const [settings, chats] = await Promise.all([
+      api.get('/ellikboshi-assign-notice'),
+      api.get('/ellikboshi-assign-notice/chats'),
+    ])
+    noticeChats.value = chats.data
+    showNotice(settings.data)
+    noticeLoaded.value = true
+  } catch (e: any) {
+    if (e?.response?.status === 404) {
+      noticeAvailable.value = false
+      return
+    }
+    noticeMessage.value = "Yuklab bo'lmadi"
+    noticeMessageType.value = 'error'
+  }
+}
+
+async function saveNotice() {
+  noticeSaving.value = true
+  noticeMessage.value = ''
+  try {
+    const { data } = await api.put('/ellikboshi-assign-notice', {
+      is_enabled: noticeEnabled.value,
+      chat_id: noticeChat.value,
+      topic_id: noticeChat.value && noticeTopic.value ? Number(noticeTopic.value) : null,
+    })
+    showNotice(data)
+    noticeMessage.value = 'Saqlandi'
+    noticeMessageType.value = 'success'
+    setTimeout(() => (noticeMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    noticeMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    noticeMessageType.value = 'error'
+  } finally {
+    noticeSaving.value = false
+  }
+}
+
+// The staff's phone numbers posted to every group before its flight (bot
+// services/staff_phones.py, wishlist 10, owner 09.12.2026). The numbers are typed on the
+// Xodimlar cards; hidden against an older API without the endpoint.
+const phonesAvailable = ref(true)
+const phonesEnabled = ref(false)
+const phonesDays = ref<number | ''>(1)
+const phonesTime = ref('10:00')
+const phonesExtra = ref('')
+const phonesPreview = ref('')
+const phonesWithPhone = ref(0)
+const phonesLoaded = ref(false)
+const phonesSaving = ref(false)
+const phonesMessage = ref('')
+const phonesMessageType = ref<'success' | 'error'>('success')
+const phonesDaysValid = computed(() => Number.isInteger(phonesDays.value)
+  && (phonesDays.value as number) >= 0 && (phonesDays.value as number) <= 30)
+
+function telegramText(html: string | null): string {
+  // The post is Telegram HTML (escaped text + <b>…</b>): shown as the text a pilgrim reads.
+  if (!html) return ''
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
+}
+
+function showPhones(data: { is_enabled: boolean; days_before: number; send_time: string;
+  extra_text: string; preview: string | null; with_phone: number }) {
+  phonesEnabled.value = data.is_enabled
+  phonesDays.value = data.days_before
+  phonesTime.value = data.send_time
+  phonesExtra.value = data.extra_text || ''
+  phonesPreview.value = telegramText(data.preview)
+  phonesWithPhone.value = data.with_phone
+}
+
+async function loadPhones() {
+  try {
+    const { data } = await api.get('/staff-phones')
+    showPhones(data)
+    phonesLoaded.value = true
+  } catch (e: any) {
+    if (e?.response?.status === 404) {
+      phonesAvailable.value = false
+      return
+    }
+    phonesMessage.value = "Yuklab bo'lmadi"
+    phonesMessageType.value = 'error'
+  }
+}
+
+async function savePhones() {
+  phonesSaving.value = true
+  phonesMessage.value = ''
+  try {
+    const { data } = await api.put('/staff-phones', {
+      is_enabled: phonesEnabled.value,
+      days_before: phonesDays.value,
+      send_time: phonesTime.value,
+      extra_text: phonesExtra.value,
+    })
+    showPhones(data)
+    phonesMessage.value = 'Saqlandi'
+    phonesMessageType.value = 'success'
+    setTimeout(() => (phonesMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    phonesMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    phonesMessageType.value = 'error'
+  } finally {
+    phonesSaving.value = false
   }
 }
 
@@ -622,6 +858,8 @@ onMounted(() => {
   loadPrayer()
   loadLeave()
   loadLink()
+  loadNotice()
+  loadPhones()
   loadThanks()
 })
 </script>

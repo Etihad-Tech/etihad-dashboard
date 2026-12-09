@@ -16,6 +16,20 @@
         </button>
       </div>
 
+      <!-- A long thanks gets the Shablon on any day of the trip (owner, 09.12.2026: «пусть
+           длинные ответы … для тех, кто тоже написал длинную благодарность»). -->
+      <div v-if="tab === 'end' && longLoaded" class="card flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+        <label class="flex items-center gap-3 text-sm text-gray-700 cursor-pointer">
+          <ToggleSwitch :model-value="longOn" :disabled="longSaving" @update:model-value="setLongOn" />
+          Uzun rahmatga safar davomida ham
+        </label>
+        <label class="flex items-center gap-2 text-sm text-gray-600" :class="{ 'opacity-50': !longOn }">
+          <input v-model.number="longWords" type="number" min="3" max="200" class="input w-20"
+            :disabled="!longOn || longSaving" @change="saveLong" />
+          so'z va undan uzun
+        </label>
+      </div>
+
       <div v-if="loading" class="flex justify-center py-12"><div class="spinner"></div></div>
 
       <div v-else-if="templates.length === 0" class="card empty">{{ kind.empty }}</div>
@@ -246,5 +260,45 @@ async function askDelete(id: number) {
   }
 }
 
-onMounted(loadTemplates)
+// ── A long thanks gets the Shablon on any day (bot /thanks-long, owner 09.12.2026) ──
+// Not shown against an older API (no /thanks-long): the page is as it was.
+const longLoaded = ref(false)
+const longOn = ref(true)
+const longWords = ref(12)
+const longSaving = ref(false)
+
+async function loadLong() {
+  try {
+    const { data } = await api.get('/thanks-long')
+    longOn.value = !!data.is_enabled
+    longWords.value = data.min_words
+    longLoaded.value = true
+  } catch { /* older API — no switch */ }
+}
+
+async function saveLong() {
+  const n = Math.round(Number(longWords.value))
+  if (!Number.isFinite(n) || n < 3 || n > 200) {
+    toast.error("3 dan 200 gacha so'z")
+    return
+  }
+  longSaving.value = true
+  try {
+    const { data } = await api.put('/thanks-long', { is_enabled: longOn.value, min_words: n })
+    longOn.value = !!data.is_enabled
+    longWords.value = data.min_words
+    toast.success('Saqlandi')
+  } catch {
+    toast.error('Saqlanmadi')
+  } finally {
+    longSaving.value = false
+  }
+}
+
+function setLongOn(v: boolean) {
+  longOn.value = v
+  void saveLong()
+}
+
+onMounted(() => { void loadTemplates(); void loadLong() })
 </script>
