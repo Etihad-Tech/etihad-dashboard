@@ -115,14 +115,20 @@
               placeholder="ixtiyoriy" class="input w-32" :disabled="!linkLoaded || !linkChat"
               @change="takeTopicLink" />
           </div>
+          <div v-if="linkDays !== null">
+            <label class="label" for="link-days">Ochilgandan keyin, kun</label>
+            <input id="link-days" v-model.number="linkDays" type="number" min="0" max="60"
+              class="input w-32" :disabled="!linkLoaded" />
+          </div>
         </div>
         <p v-if="!linkTopicValid" class="error-text">Mavzu ID son bo'lsin</p>
+        <p v-else-if="!linkDaysValid" class="error-text">0 dan 60 gacha kun</p>
 
         <div class="flex flex-wrap items-center justify-end gap-3">
           <span v-if="linkMessage" class="text-sm" :class="linkMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
             {{ linkMessage }}
           </span>
-          <button class="btn btn-primary" :disabled="linkSaving || !linkLoaded || !linkTopicValid" @click="saveLink">
+          <button class="btn btn-primary" :disabled="linkSaving || !linkLoaded || !linkTopicValid || !linkDaysValid" @click="saveLink">
             {{ linkSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
           </button>
         </div>
@@ -410,8 +416,15 @@ function takeTopicLink() {
   if (linkChoices.value.some((c) => c.chat_id === chat)) linkChat.value = chat
 }
 
-function showLink(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null }) {
+// Days after a group opened before its link goes out (bot 096). null = an older API
+// without it: the field is not shown and not sent.
+const linkDays = ref<number | null>(null)
+const linkDaysValid = computed(() => linkDays.value === null
+  || (Number.isInteger(linkDays.value) && linkDays.value >= 0 && linkDays.value <= 60))
+
+function showLink(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null; delay_days?: number }) {
   linkEnabled.value = data.is_enabled
+  linkDays.value = typeof data.delay_days === 'number' ? data.delay_days : null
   linkChat.value = data.chat_id
   linkTopic.value = data.topic_id ? String(data.topic_id) : ''
   linkSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
@@ -440,6 +453,7 @@ async function saveLink() {
       is_enabled: linkEnabled.value,
       chat_id: linkChat.value,
       topic_id: linkChat.value && linkTopic.value ? Number(linkTopic.value) : null,
+      ...(linkDays.value === null ? {} : { delay_days: linkDays.value }),
     })
     showLink(data)
     linkMessage.value = 'Saqlandi'
