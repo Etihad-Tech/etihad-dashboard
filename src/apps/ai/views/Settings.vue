@@ -134,6 +134,41 @@
         </div>
       </div>
 
+      <div v-if="noticeAvailable" class="card p-5 space-y-4">
+        <h2 class="section-title">Ellikboshi tayinlanishi</h2>
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
+            <ToggleSwitch v-model="noticeEnabled" :disabled="!noticeLoaded" />
+            Xodimlar guruhiga xabar berish
+          </label>
+          <div class="w-full sm:w-72">
+            <label class="label" for="notice-chat">Guruh</label>
+            <select id="notice-chat" v-model="noticeChat" class="input" :disabled="!noticeLoaded">
+              <option :value="null">Tanlanmagan</option>
+              <option v-for="c in noticeChoices" :key="c.chat_id" :value="c.chat_id">
+                {{ c.title || c.chat_id }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="notice-topic">Mavzu (topic) ID</label>
+            <input id="notice-topic" v-model.trim="noticeTopic" type="text" inputmode="numeric"
+              placeholder="ixtiyoriy" class="input w-32" :disabled="!noticeLoaded || !noticeChat"
+              @change="takeNoticeTopicLink" />
+          </div>
+        </div>
+        <p v-if="!noticeTopicValid" class="error-text">Mavzu ID son bo'lsin</p>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <span v-if="noticeMessage" class="text-sm" :class="noticeMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+            {{ noticeMessage }}
+          </span>
+          <button class="btn btn-primary" :disabled="noticeSaving || !noticeLoaded || !noticeTopicValid" @click="saveNotice">
+            {{ noticeSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
+          </button>
+        </div>
+      </div>
+
       <div class="card p-5 space-y-4">
         <h2 class="section-title">Rahmatlar kanali</h2>
         <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -468,6 +503,83 @@ async function saveLink() {
   }
 }
 
+// Where the bot tells the staff which ellikboshi was assigned to which group (bot
+// services/ellikboshi_assign_notice.py, owner 09.12.2026). Same choice as the links card;
+// hidden against an older API without the endpoint.
+const noticeAvailable = ref(true)
+const noticeEnabled = ref(true)
+const noticeChat = ref<number | null>(null)
+const noticeTopic = ref('')
+const noticeChats = ref<LinkChat[]>([])
+const noticeSavedChat = ref<LinkChat | null>(null)
+const noticeLoaded = ref(false)
+const noticeSaving = ref(false)
+const noticeMessage = ref('')
+const noticeMessageType = ref<'success' | 'error'>('success')
+const noticeTopicValid = computed(() => noticeTopic.value === '' || /^[1-9]\d{0,9}$/.test(noticeTopic.value))
+const noticeChoices = computed(() => {
+  const saved = noticeSavedChat.value
+  return saved && !noticeChats.value.some((c) => c.chat_id === saved.chat_id)
+    ? [saved, ...noticeChats.value]
+    : noticeChats.value
+})
+
+function takeNoticeTopicLink() {
+  const m = TOPIC_LINK.exec(noticeTopic.value)
+  if (!m) return
+  noticeTopic.value = m[2]
+  const chat = Number(`-100${m[1]}`)
+  if (noticeChoices.value.some((c) => c.chat_id === chat)) noticeChat.value = chat
+}
+
+function showNotice(data: { is_enabled: boolean; chat_id: number | null; chat_title: string | null; topic_id: number | null }) {
+  noticeEnabled.value = data.is_enabled
+  noticeChat.value = data.chat_id
+  noticeTopic.value = data.topic_id ? String(data.topic_id) : ''
+  noticeSavedChat.value = data.chat_id ? { chat_id: data.chat_id, title: data.chat_title } : null
+}
+
+async function loadNotice() {
+  try {
+    const [settings, chats] = await Promise.all([
+      api.get('/ellikboshi-assign-notice'),
+      api.get('/ellikboshi-assign-notice/chats'),
+    ])
+    noticeChats.value = chats.data
+    showNotice(settings.data)
+    noticeLoaded.value = true
+  } catch (e: any) {
+    if (e?.response?.status === 404) {
+      noticeAvailable.value = false
+      return
+    }
+    noticeMessage.value = "Yuklab bo'lmadi"
+    noticeMessageType.value = 'error'
+  }
+}
+
+async function saveNotice() {
+  noticeSaving.value = true
+  noticeMessage.value = ''
+  try {
+    const { data } = await api.put('/ellikboshi-assign-notice', {
+      is_enabled: noticeEnabled.value,
+      chat_id: noticeChat.value,
+      topic_id: noticeChat.value && noticeTopic.value ? Number(noticeTopic.value) : null,
+    })
+    showNotice(data)
+    noticeMessage.value = 'Saqlandi'
+    noticeMessageType.value = 'success'
+    setTimeout(() => (noticeMessage.value = ''), 3000)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    noticeMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
+    noticeMessageType.value = 'error'
+  } finally {
+    noticeSaving.value = false
+  }
+}
+
 // The channel pilgrims' thanks are forwarded to (bot services/thanks_channel.py). Offered:
 // the channels the bot was made an admin of with the right to post.
 interface ThanksChannel { chat_id: number; title: string | null }
@@ -636,6 +748,7 @@ onMounted(() => {
   loadPrayer()
   loadLeave()
   loadLink()
+  loadNotice()
   loadThanks()
 })
 </script>
