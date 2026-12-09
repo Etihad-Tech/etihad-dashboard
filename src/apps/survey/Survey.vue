@@ -648,7 +648,13 @@
          <div class="sn-modal-card sn-modal-lg" role="dialog" aria-modal="true" aria-labelledby="sn-polls-title">
             <header class="sn-modal-head">
                <h2 id="sn-polls-title">So'rovnomalar</h2>
-               <button type="button" class="sn-iconbtn" title="Yopish" @click="closePolls"><Icon name="x" :size="16" /></button>
+               <div class="sn-modal-acts">
+                  <button type="button" class="sn-btn sn-btn-soft sn-btn-sm" :disabled="pollsLoading || !!pollsError || !polls.length"
+                     @click="openPollRep">
+                     <Icon name="download" :size="14" />Excel
+                  </button>
+                  <button type="button" class="sn-iconbtn" title="Yopish" @click="closePolls"><Icon name="x" :size="16" /></button>
+               </div>
             </header>
             <div class="sn-search sn-polls-search">
                <Icon name="search" :size="15" />
@@ -700,6 +706,52 @@
                   </article>
                </section>
             </div>
+         </div>
+      </div>
+
+      <!-- ─────────── THE POLLS AS AN EXCEL FILE (owner, 2026-12-09) ───────────
+           «скачивания как у оценки»: the rating's dialog over the window's own list — the
+           months and groups that have polls, each counted, ticked into one file. -->
+      <div v-if="pollRepOpen" class="sn-modal" @click.self="closePollRep">
+         <div class="sn-modal-card sn-modal-sm" role="dialog" aria-modal="true" aria-labelledby="sn-pollrep-title">
+            <header class="sn-modal-head">
+               <h2 id="sn-pollrep-title">So'rovnomalar · Excel</h2>
+               <button type="button" class="sn-iconbtn" title="Yopish" @click="closePollRep"><Icon name="x" :size="16" /></button>
+            </header>
+            <label class="sn-field">Oy
+               <select id="sn-pollrep-month" v-model="pollRepMonth" class="sn-select" @change="onPollRepMonth">
+                  <option value="">Barcha oylar · {{ pollRepTotal }} ta</option>
+                  <option v-for="m in pollRepMonths" :key="m.period" :value="m.period">{{ monthLabel(m.period) }} · {{ m.n }} ta</option>
+               </select>
+            </label>
+            <div class="sn-field">Guruhlar
+               <input v-if="pollRepRows.length > 8" v-model="pollRepSearch" class="sn-input sn-rg-search" placeholder="Guruhni qidirish" />
+               <div class="sn-rgs">
+                  <button v-if="pollRepShown.length > 1" type="button" class="sn-rg sn-rg-all" :class="{ on: pollRepAllShown }"
+                     :aria-pressed="pollRepAllShown" @click="togglePollRepAll">
+                     <span class="sn-peer-box"><Icon v-if="pollRepAllShown" name="check" :size="12" /></span>
+                     <span>Hammasi</span>
+                     <small>{{ pollRepShown.reduce((n, g) => n + g.n, 0) }} ta</small>
+                  </button>
+                  <button v-for="g in pollRepShown" :key="g.chat_id" type="button" class="sn-rg" :class="{ on: pollRepTicked.includes(g.chat_id) }"
+                     :aria-pressed="pollRepTicked.includes(g.chat_id)" @click="togglePollRepGroup(g.chat_id)">
+                     <span class="sn-peer-box"><Icon v-if="pollRepTicked.includes(g.chat_id)" name="check" :size="12" /></span>
+                     <span>{{ g.title }}</span>
+                     <small>{{ g.n }} ta</small>
+                  </button>
+                  <p v-if="pollRepSearch && !pollRepShown.length" class="sn-empty-note">Guruh topilmadi</p>
+               </div>
+            </div>
+            <p v-if="!pollRepCount" class="sn-empty-note">
+               {{ pollRepRows.length && !pollRepPicked.length ? 'Guruhni belgilang' : "So'rovnoma yo'q" }}
+            </p>
+            <footer class="sn-modal-foot">
+               <button type="button" class="sn-btn sn-btn-quiet" @click="closePollRep">Bekor</button>
+               <button type="button" class="sn-btn sn-btn-primary" :disabled="pollRepBusy || !pollRepCount" @click="downloadPollRep">
+                  <Icon name="download" :size="14" />
+                  {{ pollRepBusy ? "Tayyorlanmoqda…" : `Yuklab olish · ${pollRepCount} ta` }}
+               </button>
+            </footer>
          </div>
       </div>
 
@@ -2034,6 +2086,7 @@ type PollOption = { text: string; count: number }
 type PollRow = {
    post_id: number; chat_id: number | null; group_title: string | null; trip_name: string | null
    trip_start_date: string | null; trip_end_date: string | null; sent_at: string | null
+   period?: string | null      // «YYYY-MM», the Tashkent month it went out (the server's rule)
    question: string; total: number; options: PollOption[]
 }
 type PollVoter = { name: string | null; username: string | null; voted_at: string | null }
@@ -2127,6 +2180,95 @@ function sentLabel(iso: string) {
    return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())}`
 }
 
+// ── The polls as an Excel file (owner, 2026-12-09: «скачивания как у оценки») ───────
+// The rating's dialog, built from the list the window already holds: the months and
+// groups that have polls, each counted, so no pick downloads an empty file. Opened in a
+// group: its polls, every month. Otherwise: the latest month, every group.
+type PollRepGroup = { chat_id: number; title: string; n: number }
+const pollRepOpen = ref(false)
+const pollRepBusy = ref(false)
+const pollRepMonth = ref('')            // '' = barcha oylar
+const pollRepTicked = ref<number[]>([])
+const pollRepAll = ref(true)            // «Hammasi» — kept when the month changes
+const pollRepSearch = ref('')
+
+const pollRepMonths = computed(() => {
+   const n = new Map<string, number>()
+   for (const p of polls.value) if (p.period) n.set(p.period, (n.get(p.period) || 0) + 1)
+   return [...n].map(([period, k]) => ({ period, n: k })).sort((a, b) => b.period.localeCompare(a.period))
+})
+const pollRepTotal = computed(() => polls.value.filter((p) => p.chat_id != null).length)
+/** The groups with polls in the chosen month, in the window's order (newest poll first). */
+const pollRepRows = computed(() => {
+   const m = pollRepMonth.value
+   const byId = new Map<number, PollRepGroup>()
+   for (const p of polls.value) {
+      if (p.chat_id == null || (m && p.period !== m)) continue
+      const g = byId.get(p.chat_id) || { chat_id: p.chat_id, title: p.group_title || p.trip_name || String(p.chat_id), n: 0 }
+      g.n += 1
+      byId.set(p.chat_id, g)
+   }
+   return [...byId.values()]
+})
+const pollRepShown = computed(() => {
+   const q = pollRepSearch.value.trim().toLowerCase()
+   return q ? pollRepRows.value.filter((g) => g.title.toLowerCase().includes(q)) : pollRepRows.value
+})
+const pollRepAllShown = computed(() => pollRepShown.value.length > 0
+   && pollRepShown.value.every((g) => pollRepTicked.value.includes(g.chat_id)))
+const pollRepPicked = computed(() => pollRepRows.value.filter((g) => pollRepTicked.value.includes(g.chat_id)))
+const pollRepCount = computed(() => pollRepPicked.value.reduce((n, g) => n + g.n, 0))
+
+function togglePollRepGroup(id: number) {
+   const i = pollRepTicked.value.indexOf(id)
+   if (i >= 0) pollRepTicked.value.splice(i, 1)
+   else pollRepTicked.value.push(id)
+   pollRepAll.value = pollRepRows.value.every((g) => pollRepTicked.value.includes(g.chat_id))
+}
+function togglePollRepAll() {
+   const ids = pollRepShown.value.map((g) => g.chat_id)
+   pollRepTicked.value = pollRepAllShown.value
+      ? pollRepTicked.value.filter((id) => !ids.includes(id))
+      : [...new Set([...pollRepTicked.value, ...ids])]
+   pollRepAll.value = pollRepRows.value.every((g) => pollRepTicked.value.includes(g.chat_id))
+}
+/** «Hammasi» stays «Hammasi» in another month; a hand-picked set stays as picked. */
+function onPollRepMonth() {
+   if (pollRepAll.value) pollRepTicked.value = pollRepRows.value.map((g) => g.chat_id)
+}
+
+function openPollRep() {
+   const og = openGroupObj.value
+   const mine = !!og && polls.value.some((p) => p.chat_id === og.chat_id)
+   pollRepSearch.value = ''
+   pollRepMonth.value = mine ? '' : pollRepMonths.value[0]?.period || ''
+   pollRepAll.value = !mine
+   pollRepTicked.value = mine ? [og!.chat_id] : pollRepRows.value.map((g) => g.chat_id)
+   pollRepOpen.value = true
+}
+
+function closePollRep() {
+   if (!pollRepBusy.value) pollRepOpen.value = false
+}
+
+async function downloadPollRep() {
+   if (pollRepBusy.value || !pollRepCount.value) return
+   pollRepBusy.value = true
+   try {
+      const whole = pollRepRows.value.every((g) => pollRepTicked.value.includes(g.chat_id))
+      const params = new URLSearchParams()
+      if (pollRepMonth.value) params.set('month', pollRepMonth.value)
+      if (!whole) for (const g of pollRepPicked.value) params.append('chat_id', String(g.chat_id))
+      const res = await api.get('/survey/polls.xlsx', { params, responseType: 'blob' })
+      saveBlob(res.data as Blob, xlsxName('Sorovnomalar', pollRepMonth.value, whole ? null : pollRepPicked.value))
+      pollRepOpen.value = false
+   } catch (e) {
+      toast.error(await blobErrText(e, 'Fayl yuklanmadi'))
+   } finally {
+      pollRepBusy.value = false
+   }
+}
+
 // Month names spelled as the Nazorat panel spells them (nazorat/shared.ts UZ_MONTHS).
 const UZ_MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul',
    'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr']
@@ -2216,16 +2358,43 @@ function reportWholeMonth() {
 }
 
 /** The server's rule (survey_report.report_filename): month, then the groups' «#NNN»
- *  joined for up to three, «N_guruh» past that, nothing for all of them. */
-function reportFileName() {
-   const parts = ['Sifat_nazorati']
-   if (reportMonth.value) parts.push(reportMonth.value)
-   const gs = reportPicked.value.filter((g) => g.n > 0)
-   if (!reportWholeMonth()) {
-      parts.push(gs.length > 3 ? `${gs.length}_guruh`
-         : gs.map((g) => ((g.title || '').match(/#\s*(\d+)/) || [])[1] || String(Math.abs(g.chat_id))).join('-'))
+ *  joined for up to three, «N_guruh» past that, nothing for all of them (`groups` null). */
+function xlsxName(prefix: string, month: string, groups: { title: string; chat_id: number }[] | null) {
+   const parts = [prefix]
+   if (month) parts.push(month)
+   if (groups) {
+      parts.push(groups.length > 3 ? `${groups.length}_guruh`
+         : groups.map((g) => ((g.title || '').match(/#\s*(\d+)/) || [])[1] || String(Math.abs(g.chat_id))).join('-'))
    }
    return parts.join('_') + '.xlsx'
+}
+
+function reportFileName() {
+   return xlsxName('Sifat_nazorati', reportMonth.value,
+      reportWholeMonth() ? null : reportPicked.value.filter((g) => g.n > 0))
+}
+
+function saveBlob(blob: Blob, name: string) {
+   const url = URL.createObjectURL(blob)
+   const a = document.createElement('a')
+   a.href = url
+   a.download = name
+   document.body.appendChild(a)
+   a.click()
+   a.remove()
+   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** A blob request brings its error back as a blob too — the server's reason is inside. */
+async function blobErrText(e: any, fallback: string) {
+   const data = e?.response?.data
+   if (data instanceof Blob) {
+      try {
+         const d = JSON.parse(await data.text())?.detail
+         if (typeof d === 'string') return d
+      } catch { /* not JSON — keep the fallback */ }
+   }
+   return fallback
 }
 
 async function downloadReport() {
@@ -2240,26 +2409,10 @@ async function downloadReport() {
          for (const g of reportPicked.value) if (g.n > 0) params.append('chat_id', String(g.chat_id))
       }
       const res = await api.get('/survey/report.xlsx', { params, responseType: 'blob' })
-      const url = URL.createObjectURL(res.data as Blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = reportFileName()
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      saveBlob(res.data as Blob, reportFileName())
       reportOpen.value = false
-   } catch (e: any) {
-      // A blob request brings its error back as a blob too — the server's reason is inside.
-      let msg = 'Hisobot yuklanmadi'
-      const data = e?.response?.data
-      if (data instanceof Blob) {
-         try {
-            const d = JSON.parse(await data.text())?.detail
-            if (typeof d === 'string') msg = d
-         } catch { /* not JSON — keep the fallback */ }
-      }
-      toast.error(msg)
+   } catch (e) {
+      toast.error(await blobErrText(e, 'Hisobot yuklanmadi'))
    } finally {
       reportBusy.value = false
    }
@@ -2271,6 +2424,8 @@ function logout() {
 }
 
 function onEsc(e: KeyboardEvent) {
+   // The Excel dialog sits over the polls window: Esc closes it alone.
+   if (e.key === 'Escape' && pollRepOpen.value) { closePollRep(); return }
    if (e.key === 'Escape' && pollsOpen.value) closePolls()
    if (e.key === 'Escape' && reportOpen.value) closeReport()
    if (e.key === 'Escape' && importFor.value !== null) closeImport()
@@ -2702,6 +2857,8 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 /* ── group polls' answers ── */
 .sn-modal-lg { max-width: 760px; padding-bottom: 12px; }
 .sn-polls-search { margin: 0; }
+.sn-modal-acts { display: flex; align-items: center; gap: 6px; }
+.sn-btn-sm { height: 30px; padding: 0 12px; }
 .sn-polls { display: flex; flex-direction: column; gap: 14px; max-height: min(70vh, 760px); overflow-y: auto;
    margin: 0 -8px; padding: 0 8px 4px; }
 .sn-pgroup { display: flex; flex-direction: column; gap: 6px; }
