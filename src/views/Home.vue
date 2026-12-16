@@ -67,19 +67,6 @@
               </dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="text-gray-500 shrink-0">Majlis</dt>
-              <dd class="flex items-center gap-1.5 min-w-0">
-                <span class="chip h-5" :class="majlisMeeting(group.trip_start_date).cls">{{ majlisMeeting(group.trip_start_date).text }}</span>
-                <input
-                  :value="group.preflight_majlis_time || ''"
-                  @change="onMajlisTimeChange(group, $event)"
-                  :disabled="majlisSaving === group.chat_id"
-                  type="time"
-                  class="input input-sm w-24"
-                />
-              </dd>
-            </div>
-            <div class="flex items-center justify-between gap-2">
               <dt class="text-gray-500 shrink-0">Makka</dt>
               <dd class="font-medium truncate text-right" :class="group.hotel_makka ? 'text-gray-800' : 'text-gray-400'">{{ group.hotel_makka || '—' }}</dd>
             </div>
@@ -122,20 +109,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import AppShell from '../components/AppShell.vue'
 import { useGroupsStore, type GroupInfo } from '../stores/groups'
 import { byGroupNumber } from '../utils/groupOrder'
 
 const groupsStore = useGroupsStore()
-const majlisSaving = ref<string | null>(null)
 
 // Groups are numbered in their title (#001, #002…) — show them in that order.
 const sortedGroups = computed(() => [...groupsStore.items].sort(byGroupNumber))
 
 // Tier / ellikboshi / departure / hotels are shown read-only on this overview; they
-// are edited in the AI panel's "Guruhlar" page (both admin and qa can open it). Only
-// the pre-flight majlis time (below) lives solely here, so it stays editable.
+// are edited in the AI panel's «Guruh sozlamalari» page. The majlis time is set on the
+// «Majlislar» page only (owner 16.12.2026: the copy here was a duplicate that skipped
+// its re-confirmation and dated the meeting by the old «3 days before» rule).
 function tierLabel(tier: string | null): string {
   return tier === 'comfort' ? 'Komfort' : tier === 'premium' ? 'Premium / Lux' : 'Avto'
 }
@@ -157,33 +144,6 @@ function flightBadge(dateStr: string | null) {
   if (day === 4) return { text: 'Payshanba', cls: 'chip-blue' }
   if (day === 6) return { text: 'Shanba', cls: 'chip-blue' }
   return { text: 'Reys yo\'q', cls: 'chip-amber' }
-}
-
-// Mirrors the bot: the pre-flight majlis is 3 days before departure (Payshanba→Dushanba,
-// Shanba→Chorshanba). Shows the derived meeting date so the admin sees which meeting the
-// time is for; only the time is entered, the day/date follow the trip date automatically.
-const UZ_WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
-const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
-function majlisMeeting(dateStr: string | null) {
-  if (!dateStr) return { text: 'Sana yo\'q', cls: 'chip-gray' }
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dep = new Date(y || 1970, (m || 1) - 1, d || 1)
-  const dow = dep.getDay() // Sun=0 .. Sat=6
-  if (dow !== 4 && dow !== 6) return { text: 'Reys yo\'q', cls: 'chip-amber' }
-  const meet = new Date(dep)
-  meet.setDate(meet.getDate() - 3)
-  return { text: `${UZ_WEEKDAYS[meet.getDay()]}, ${meet.getDate()}-${UZ_MONTHS[meet.getMonth()]}`, cls: 'chip-green' }
-}
-
-async function onMajlisTimeChange(group: GroupInfo, event: Event) {
-  const timeStr = (event.target as HTMLInputElement).value
-  if (timeStr === (group.preflight_majlis_time || '')) return
-  majlisSaving.value = group.chat_id
-  try {
-    await groupsStore.setPreflightMajlisTime(group.chat_id, timeStr)
-  } finally {
-    majlisSaving.value = null
-  }
 }
 
 function canSend(group: GroupInfo): boolean {

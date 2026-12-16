@@ -20,7 +20,6 @@ export interface GroupInfo {
   trip_start_date: string | null  // 'YYYY-MM-DD' departure date; drives the exact flight answer
   hotel_makka: string | null  // this group's Makka hotel (per-hotel facility answers)
   hotel_madina: string | null  // this group's Madina hotel
-  preflight_majlis_time: string | null  // 'HH:MM' safar-oldi majlis time; day derives from trip date
 }
 
 export const useGroupsStore = defineStore('groups', () => {
@@ -56,7 +55,6 @@ export const useGroupsStore = defineStore('groups', () => {
       const dateById = new Map<string, string>()
       const makkaById = new Map<string, string>()
       const madinaById = new Map<string, string>()
-      const majlisById = new Map<string, string>()
       if (aiGroupsResult.status === 'fulfilled') {
         for (const g of aiGroupsResult.value.data) {
           aiGroupIds.add(String(g.id))
@@ -67,7 +65,6 @@ export const useGroupsStore = defineStore('groups', () => {
           dateById.set(String(g.id), g.trip_start_date || '')
           makkaById.set(String(g.id), g.hotel_makka || '')
           madinaById.set(String(g.id), g.hotel_madina || '')
-          majlisById.set(String(g.id), g.preflight_majlis_time || '')
         }
       }
 
@@ -91,7 +88,6 @@ export const useGroupsStore = defineStore('groups', () => {
             trip_start_date: dateById.get(chatId) ?? '',
             hotel_makka: makkaById.get(chatId) ?? '',
             hotel_madina: madinaById.get(chatId) ?? '',
-            preflight_majlis_time: majlisById.get(chatId) ?? '',
           })
         }
       }
@@ -135,59 +131,10 @@ export const useGroupsStore = defineStore('groups', () => {
     }
   }
 
-  async function setHotelTier(chatId: string, tier: string) {
-    // Push the override to the AI bot group ('' clears it -> bot infers from title).
-    await aiApi.put(`/groups/${chatId}/location/public`, { hotel_tier: tier })
-    const idx = items.value.findIndex(g => g.chat_id === chatId)
-    if (idx !== -1) items.value[idx].hotel_tier = tier
-  }
 
-  async function setEllikboshi(chatId: string, username: string) {
-    // The group leader DM'd whenever the bot mentions a staff member here
-    // ('' clears it -> no leader DM). Writes BOTH cities: this setter has no city to
-    // work with, so "the leader of this group" can only mean the whole trip. A split
-    // is made on the Ellikboshilar screen, which sends the city fields explicitly.
-    await aiApi.put(`/groups/${chatId}/location/public`, {
-      ellikboshi_username: username,
-      ellikboshi_makka: username,
-      ellikboshi_madina: username,
-    })
-    const idx = items.value.findIndex(g => g.chat_id === chatId)
-    if (idx !== -1) {
-      items.value[idx].ellikboshi_username = username
-      items.value[idx].ellikboshi_makka = username
-      items.value[idx].ellikboshi_madina = username
-    }
-  }
 
-  async function setTripStartDate(chatId: string, date: string) {
-    // Departure date ('YYYY-MM-DD'). The bot picks Payshanba/Shanba from its
-    // weekday and answers flight questions with the exact date + time.
-    await aiApi.put(`/groups/${chatId}/location/public`, { trip_start_date: date || null })
-    const idx = items.value.findIndex(g => g.chat_id === chatId)
-    if (idx !== -1) items.value[idx].trip_start_date = date
-  }
 
-  async function setHotel(chatId: string, city: 'makka' | 'madina', hotel: string) {
-    // The group's hotel in that city — the bot answers hotel-specific facility
-    // questions (WiFi, floors, dining hours) from the current-city hotel.
-    const payload = city === 'madina' ? { hotel_madina: hotel } : { hotel_makka: hotel }
-    await aiApi.put(`/groups/${chatId}/location/public`, payload)
-    const idx = items.value.findIndex(g => g.chat_id === chatId)
-    if (idx !== -1) {
-      if (city === 'madina') items.value[idx].hotel_madina = hotel
-      else items.value[idx].hotel_makka = hotel
-    }
-  }
 
-  async function setPreflightMajlisTime(chatId: string, timeStr: string) {
-    // Time ('HH:MM') of the safar-oldi (pre-flight) Tashkent majlis. The bot derives
-    // the day/date from the trip date (trip - 3 days) and fills the invite template.
-    // '' clears it -> the bot defers the question to the ellikboshi.
-    await aiApi.put(`/groups/${chatId}/location/public`, { preflight_majlis_time: timeStr || null })
-    const idx = items.value.findIndex(g => g.chat_id === chatId)
-    if (idx !== -1) items.value[idx].preflight_majlis_time = timeStr
-  }
 
-  return { items, loading, sending, fetchGroups, sendNowPosts, setHotelTier, setEllikboshi, setTripStartDate, setHotel, setPreflightMajlisTime }
+  return { items, loading, sending, fetchGroups, sendNowPosts }
 })
