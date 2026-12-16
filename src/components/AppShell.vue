@@ -107,12 +107,14 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { to: '/ai/umra-dasturi', label: 'Umra dasturi', icon: 'route' },
     { to: '/ai/reyslar', label: 'Reyslar', icon: 'plane' },
     { to: '/ai/majlis', label: 'Majlislar', icon: 'users' },
+    { to: '/ai/safar-sozlamalari', label: 'Safar sozlamalari', icon: 'gear' },
   ] },
   { title: 'Bot javoblari', items: [
     { to: '/ai/qa', label: 'Bilimlar bazasi', icon: 'circle-question' },
     { to: '/ai/yonaltirish', label: "Murojaat yo'naltirish", icon: 'tag' },
     { to: '/ai/videos', label: 'Videolar', icon: 'video' },
     { to: '/ai/templates', label: 'Shablonlar', icon: 'file-lines' },
+    { to: '/ai/bot-sozlamalari', label: 'Bot sozlamalari', icon: 'gear' },
   ] },
   { title: 'Xodimlar', items: [
     { to: '/ai/staff', label: 'Xodimlar', icon: 'users' },
@@ -120,6 +122,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { to: '/ai/nazorat', label: 'Nazorat', icon: 'eye' },
     { to: '/ai/admins', label: 'Adminlar', icon: 'user-shield' },
     { to: '/ai/qora-royxat', label: "Qora ro'yxat", icon: 'user-slash' },
+    { to: '/ai/xodimlar-sozlamalari', label: 'Xodimlar sozlamalari', icon: 'gear' },
   ] },
   { title: 'Etihad Jamoasi', items: [
     { to: '/team/trips', label: 'Safarlar', icon: 'plane-arrival' },
@@ -130,7 +133,6 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { to: '/team/export', label: 'Eksport', icon: 'file-export' },
   ] },
   { title: 'Tizim', items: [
-    { to: '/ai/settings', label: 'Sozlamalar', icon: 'gear' },
     { to: '/ai/audit-log', label: 'Audit jurnali', icon: 'clock-rotate-left' },
     { to: '/ai/redis', label: 'Redis', icon: 'database' },
   ] },
