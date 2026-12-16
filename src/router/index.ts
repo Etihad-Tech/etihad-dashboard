@@ -26,10 +26,26 @@ const router = createRouter({
       name: 'AiMessages',
       component: () => import('../apps/ai/views/Messages.vue'),
     },
+    // Settings live in their own menu section (owner 16.12.2026); the old address leads
+    // to the first of them, so a saved link still opens settings.
+    { path: '/ai/settings', name: 'AiSettings', redirect: '/ai/safar-sozlamalari' },
     {
-      path: '/ai/settings',
-      name: 'AiSettings',
+      path: '/ai/safar-sozlamalari',
+      name: 'AiSettingsSafar',
       component: () => import('../apps/ai/views/Settings.vue'),
+      props: { section: 'safar' },
+    },
+    {
+      path: '/ai/bot-sozlamalari',
+      name: 'AiSettingsBot',
+      component: () => import('../apps/ai/views/Settings.vue'),
+      props: { section: 'bot' },
+    },
+    {
+      path: '/ai/xodimlar-sozlamalari',
+      name: 'AiSettingsXodimlar',
+      component: () => import('../apps/ai/views/Settings.vue'),
+      props: { section: 'xodimlar' },
     },
     {
       path: '/ai/templates',
