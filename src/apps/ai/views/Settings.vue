@@ -260,6 +260,8 @@
         </div>
       </div>
 
+      <ComplaintsGroupCard />
+
       <div class="card p-5 space-y-4">
         <h2 class="section-title">Safar oldi majlisi</h2>
         <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
@@ -339,6 +341,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ComplaintsGroupCard from '../components/ComplaintsGroupCard.vue'
 import GroupGuardCard from '../components/GroupGuardCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
