@@ -334,6 +334,8 @@
         </div>
       </div>
 
+      <GroupOpenCard />
+
       <GroupGuardCard />
     </div>
   </AppShell>
@@ -343,6 +345,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ComplaintsGroupCard from '../components/ComplaintsGroupCard.vue'
 import GroupGuardCard from '../components/GroupGuardCard.vue'
+import GroupOpenCard from '../components/GroupOpenCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
