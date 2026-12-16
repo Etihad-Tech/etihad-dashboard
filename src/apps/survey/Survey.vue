@@ -135,8 +135,8 @@
                         <span class="sn-dot" :class="dotClass(p)"></span>
                         <span class="sn-prow-text">
                            <b>{{ p.full_name }}</b>
-                           <small v-if="!sub" :class="{ 'sn-warn-text': !p.phone }">{{ p.phone ? '+' + p.phone : NO_PHONE }}</small>
-                           <small v-else-if="p.phone && p.phone !== unit.head.phone">+{{ p.phone }}</small>
+                           <small v-if="!sub" :class="{ 'sn-warn-text': !p.phone }">{{ p.phone ? phoneLabel(p.phone) : NO_PHONE }}</small>
+                           <small v-else-if="p.phone && p.phone !== unit.head.phone">{{ phoneLabel(p.phone) }}</small>
                         </span>
                         <span class="sn-pstatus" :class="['cs-' + p.call_status, { 'cs-out': p.kpi_excluded }]">
                            {{ p.survey_status === 'saved' ? (p.kpi_excluded ? KPI_OUT : 'Saqlangan') : (CALL_LABELS[p.call_status] || p.call_status) }}
@@ -186,7 +186,7 @@
                   <div class="sn-phone">
                      <template v-if="editingPhone === null">
                         <a v-if="current.phone" :href="'tel:+' + current.phone" class="sn-phone-link">
-                           <Icon name="phone" :size="16" /> +{{ current.phone }}
+                           <Icon name="phone" :size="16" /> {{ phoneLabel(current.phone) }}
                         </a>
                         <span v-else class="sn-phone-none">{{ NO_PHONE }}</span>
                         <button v-if="current.phone" type="button" class="sn-iconbtn" title="Raqamni nusxalash"
@@ -557,7 +557,7 @@
                      <div v-for="r in filePreview.preview" :key="r.line" class="sn-plist-row" :class="'st-' + r.status">
                         <small>{{ r.line }}</small>
                         <span>{{ r.name || '—' }}</span>
-                        <small>{{ r.phone || r.phone_cell || '—' }}</small>
+                        <small>{{ r.phone ? phoneLabel(r.phone) : (r.phone_cell || '—') }}</small>
                      </div>
                   </div>
                   <p v-if="filePreview.preview_truncated" class="sn-note">
@@ -795,7 +795,7 @@
                            :aria-pressed="r.kpi_excluded || checkTicked.has(r.pilgrim_id)" @click="toggleCheck(r.pilgrim_id)">
                            <span class="sn-peer-box"><Icon v-if="r.kpi_excluded || checkTicked.has(r.pilgrim_id)" name="check" :size="12" /></span>
                            <span>{{ r.full_name }}</span>
-                           <small>{{ r.kpi_excluded ? KPI_OUT.toLowerCase() : (r.phone ? '+' + r.phone : NO_PHONE) }}</small>
+                           <small>{{ r.kpi_excluded ? KPI_OUT.toLowerCase() : (r.phone ? phoneLabel(r.phone) : NO_PHONE) }}</small>
                         </button>
                      </div>
                   </div>
@@ -833,6 +833,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useToast } from '../../composables/useToast'
 import { useConfirm } from '../../composables/useConfirm'
 import { groupNumber } from '../../utils/groupOrder'
+import { phoneLabel } from '../../utils/phone'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -1952,7 +1953,7 @@ function startEditName() {
    nextTick(() => nameInput.value?.select())
 }
 function startEditPhone() {
-   editingPhone.value = current.value?.phone ?? ''
+   editingPhone.value = phoneLabel(current.value?.phone)
 }
 
 /** Save a corrected field, or put it back. An UNCHANGED value is not a write — blur
@@ -1962,7 +1963,9 @@ async function commitField(field: 'full_name' | 'phone', value: string | null,
    const p = current.value
    if (!p || value === null) return done()
    const next = value.trim()
-   if (!next || next === (p as any)[field]) return done()
+   // The number is edited as shown, with spaces — the same digits are the same number.
+   const same = field === 'phone' ? next.replace(/\D/g, '') === (p.phone || '') : next === (p as any)[field]
+   if (!next || same) return done()
    try {
       const { data } = await api.put(`/survey/pilgrims/${p.id}`, { [field]: next })
       // Trust the SERVER's echo: it canonicalises the phone, and the screen must show
@@ -2923,6 +2926,8 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
    .sn-topstat { display: none; }
    .sn-topbtn-label { display: none; }
    .sn-person { padding: 14px; }
+   /* The name on its own line, the number under it — side by side they overlapped. */
+   .sn-person-name { flex-basis: 100%; }
    .sn-qcard { padding: 12px 14px 14px; }
    .sn-facts { grid-template-columns: 1fr; }
    .sn-strip-10 button { min-width: 0; flex: 1; padding: 0; }
