@@ -25,3 +25,30 @@ export function htmlText(html: string | null | undefined): string {
   if (!html) return ''
   return new DOMParser().parseFromString(html, 'text/html').body.textContent || ''
 }
+
+// Telegram's HTML parse mode, for a preview of a post stored as HTML (Turon's posts): its
+// tags kept, every other tag dropped to its text, no attribute but a link's address.
+const TG_TAGS: Record<string, string> = {
+  b: 'b', strong: 'b', i: 'i', em: 'i', u: 'u', ins: 'u', s: 's', strike: 's', del: 's',
+  code: 'code', pre: 'pre', blockquote: 'blockquote', 'tg-spoiler': 'span', a: 'a',
+}
+
+export function telegramHtml(html: string | null | undefined): string {
+  if (!html) return ''
+  const body = new DOMParser().parseFromString(html, 'text/html').body
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent || '')
+    if (node.nodeType !== Node.ELEMENT_NODE) return ''
+    const el = node as Element
+    const inner = Array.from(el.childNodes).map(walk).join('')
+    const tag = TG_TAGS[el.tagName.toLowerCase()]
+    if (!tag) return inner
+    if (tag === 'a') {
+      const href = el.getAttribute('href') || ''
+      if (!/^(https?:|tg:)/i.test(href)) return inner
+      return `<a href="${escapeHtml(href).replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${inner}</a>`
+    }
+    return `<${tag}>${inner}</${tag}>`
+  }
+  return Array.from(body.childNodes).map(walk).join('')
+}
