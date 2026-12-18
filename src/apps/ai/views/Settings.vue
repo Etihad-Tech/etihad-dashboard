@@ -309,23 +309,22 @@
           <div class="grid gap-5 md:grid-cols-2">
             <div class="space-y-3">
               <div>
-                <label class="label" for="phones-before">Ro'yxatdan oldin</label>
+                <label class="label" for="phones-before">Xodimlar ro'yxati ustidagi matn</label>
                 <textarea id="phones-before" v-model="phonesTexts[`${phonesCity}_before`]" rows="7"
                   class="input resize-y" :disabled="!phonesLoaded"></textarea>
               </div>
               <div>
-                <label class="label" for="phones-after">Ro'yxatdan keyin</label>
+                <label class="label" for="phones-after">Xodimlar ro'yxati ostidagi matn</label>
                 <textarea id="phones-after" v-model="phonesTexts[`${phonesCity}_after`]" rows="4"
                   class="input resize-y" :disabled="!phonesLoaded"></textarea>
               </div>
             </div>
             <div class="min-w-0">
               <p class="label">Ko'rinishi</p>
-              <div v-if="cityPreview(phonesCity)?.people" class="rounded-lg bg-gray-50 border border-gray-100 overflow-hidden">
+              <div class="rounded-lg bg-gray-50 border border-gray-100 overflow-hidden">
                 <img v-if="collageUrls[phonesCity]" :src="collageUrls[phonesCity]" alt="" class="block w-full" />
                 <div class="px-4 py-3 text-sm text-gray-800 whitespace-pre-wrap break-words [&_a]:text-sky-600 [&_a]:underline" v-html="phonesPreviewHtml"></div>
               </div>
-              <p v-else class="text-sm text-gray-400">Telefoni bor xodim yo'q</p>
               <p v-if="collageUrls[phonesCity]" class="mt-1 text-xs text-right tabular-nums"
                 :class="phonesCaptionLen > phonesCaptionLimit ? 'text-rose-600' : 'text-gray-400'">
                 Rasm ostidagi matn: {{ phonesCaptionLen }} / {{ phonesCaptionLimit }}
@@ -700,10 +699,14 @@ const phonesDaysValid = computed(() => Number.isInteger(phonesDays.value)
 const cityPreview = (city: PhoneCity) => phonesCities.value.find(c => c.city === city)
 // What a group reads under the picture, as it is being typed: the texts around the list,
 // built the way the bot builds it (its marks made into Telegram HTML; the list is the
-// server's own HTML, names already escaped there).
+// server's own HTML, names already escaped there). Nobody with a phone yet: the list's
+// place is still shown between the two texts (owner, 18.12: the two boxes were unclear
+// while the preview stayed empty), though the bot posts nothing for such a city.
+const NO_PHONES_HTML = `<span class="text-gray-400">Telefoni bor xodim yo'q</span>`
 const phonesPreviewHtml = computed(() => {
   const city = phonesCity.value
-  return [cardHtml(phonesTexts.value[`${city}_before`]?.trim()), cityPreview(city)?.list ?? '',
+  const list = cityPreview(city)?.people ? (cityPreview(city)?.list ?? '') : NO_PHONES_HTML
+  return [cardHtml(phonesTexts.value[`${city}_before`]?.trim()), list,
     cardHtml(phonesTexts.value[`${city}_after`]?.trim())].filter(Boolean).join('\n\n')
 })
 // Telegram counts the caption after the tags, in UTF-16 units — as String.length does.
