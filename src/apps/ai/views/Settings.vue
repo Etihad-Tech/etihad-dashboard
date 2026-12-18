@@ -13,10 +13,10 @@
           <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
               <ToggleSwitch v-model="linkEnabled" :disabled="!linkLoaded" />
-              Xodimlar guruhiga yuborish
+              Yangi guruh havolasini yuborish
             </label>
             <div class="w-full sm:w-72">
-              <label class="label" for="link-chat">Guruh</label>
+              <label class="label" for="link-chat">Havola qaysi guruhga boradi</label>
               <select id="link-chat" v-model="linkChat" class="input" :disabled="!linkLoaded">
                 <option :value="null">Tanlanmagan</option>
                 <option v-for="c in linkChoices" :key="c.chat_id" :value="c.chat_id">
@@ -250,10 +250,10 @@
           <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
               <ToggleSwitch v-model="noticeEnabled" :disabled="!noticeLoaded" />
-              Xodimlar guruhiga xabar berish
+              Ellikboshi tayinlanganda xabar yuborish
             </label>
             <div class="w-full sm:w-72">
-              <label class="label" for="notice-chat">Guruh</label>
+              <label class="label" for="notice-chat">Xabar qaysi guruhga boradi</label>
               <select id="notice-chat" v-model="noticeChat" class="input" :disabled="!noticeLoaded">
                 <option :value="null">Tanlanmagan</option>
                 <option v-for="c in noticeChoices" :key="c.chat_id" :value="c.chat_id">
