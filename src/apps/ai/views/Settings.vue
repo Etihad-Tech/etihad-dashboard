@@ -13,10 +13,10 @@
           <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
               <ToggleSwitch v-model="linkEnabled" :disabled="!linkLoaded" />
-              Xodimlar guruhiga yuborish
+              Yangi guruh havolasini yuborish
             </label>
             <div class="w-full sm:w-72">
-              <label class="label" for="link-chat">Guruh</label>
+              <label class="label" for="link-chat">Havola qaysi guruhga boradi</label>
               <select id="link-chat" v-model="linkChat" class="input" :disabled="!linkLoaded">
                 <option :value="null">Tanlanmagan</option>
                 <option v-for="c in linkChoices" :key="c.chat_id" :value="c.chat_id">
@@ -250,10 +250,10 @@
           <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
               <ToggleSwitch v-model="noticeEnabled" :disabled="!noticeLoaded" />
-              Xodimlar guruhiga xabar berish
+              Ellikboshi tayinlanganda xabar yuborish
             </label>
             <div class="w-full sm:w-72">
-              <label class="label" for="notice-chat">Guruh</label>
+              <label class="label" for="notice-chat">Xabar qaysi guruhga boradi</label>
               <select id="notice-chat" v-model="noticeChat" class="input" :disabled="!noticeLoaded">
                 <option :value="null">Tanlanmagan</option>
                 <option v-for="c in noticeChoices" :key="c.chat_id" :value="c.chat_id">
@@ -280,83 +280,22 @@
           </div>
         </div>
 
-        <div v-if="phonesAvailable" class="card p-5 space-y-4">
-          <h2 class="section-title">Xodimlar telefonlari</h2>
-          <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
-              <ToggleSwitch v-model="phonesEnabled" :disabled="!phonesLoaded" />
-              Uchishdan oldin guruhlarga yuborish
-            </label>
-            <div>
-              <label class="label" for="phones-days">Uchishdan oldin, kun</label>
-              <input id="phones-days" v-model.number="phonesDays" type="number" min="0" max="30"
-                class="input w-32" :disabled="!phonesLoaded" />
-            </div>
-            <div>
-              <label class="label" for="phones-time">Vaqt (Toshkent)</label>
-              <input id="phones-time" v-model="phonesTime" type="time" class="input w-32"
-                :disabled="!phonesLoaded" />
-            </div>
-          </div>
-          <p v-if="!phonesDaysValid" class="error-text">0 dan 30 gacha kun</p>
-          <div class="seg">
-            <button v-for="c in PHONE_CITIES" :key="c.value" type="button" class="seg-btn"
-              :class="{ 'seg-btn-on': phonesCity === c.value }" @click="phonesCity = c.value">
-              {{ c.label }}
-              <span class="ml-1 tabular-nums text-gray-400">{{ cityPreview(c.value)?.people ?? 0 }}</span>
-            </button>
-          </div>
-          <div class="grid gap-5 md:grid-cols-2">
-            <div class="space-y-3">
-              <div>
-                <label class="label" for="phones-before">Ro'yxatdan oldin</label>
-                <textarea id="phones-before" v-model="phonesTexts[`${phonesCity}_before`]" rows="7"
-                  class="input resize-y" :disabled="!phonesLoaded"></textarea>
-              </div>
-              <div>
-                <label class="label" for="phones-after">Ro'yxatdan keyin</label>
-                <textarea id="phones-after" v-model="phonesTexts[`${phonesCity}_after`]" rows="4"
-                  class="input resize-y" :disabled="!phonesLoaded"></textarea>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <p class="label">Ko'rinishi</p>
-              <div v-if="cityPreview(phonesCity)?.people" class="rounded-lg bg-gray-50 border border-gray-100 overflow-hidden">
-                <img v-if="collageUrls[phonesCity]" :src="collageUrls[phonesCity]" alt="" class="block w-full" />
-                <div class="px-4 py-3 text-sm text-gray-800 whitespace-pre-wrap break-words [&_a]:text-sky-600 [&_a]:underline" v-html="phonesPreviewHtml"></div>
-              </div>
-              <p v-else class="text-sm text-gray-400">Telefoni bor xodim yo'q</p>
-              <p v-if="collageUrls[phonesCity]" class="mt-1 text-xs text-right tabular-nums"
-                :class="phonesCaptionLen > phonesCaptionLimit ? 'text-rose-600' : 'text-gray-400'">
-                Rasm ostidagi matn: {{ phonesCaptionLen }} / {{ phonesCaptionLimit }}
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-end gap-3">
-            <span v-if="phonesMessage" class="text-sm" :class="phonesMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
-              {{ phonesMessage }}
-            </span>
-            <button class="btn btn-primary" :disabled="phonesSaving || !phonesLoaded || !phonesDaysValid || !phonesTime" @click="savePhones">
-              {{ phonesSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
-            </button>
-          </div>
-        </div>
+        <ContactsPostCard />
       </template>
     </div>
   </AppShell>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ComplaintsGroupCard from '../components/ComplaintsGroupCard.vue'
+import ContactsPostCard from '../components/ContactsPostCard.vue'
 import GroupGuardCard from '../components/GroupGuardCard.vue'
 import GroupOpenCard from '../components/GroupOpenCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
 import { useAuthStore } from '../../../stores/auth'
-import { cardHtml, htmlText } from '../../../utils/telegramMarks'
 
 // One page per menu section (owner 16.12.2026: «все везде валяется … работники -> там все
 // настройки касаемо им»; picked a «⚙ … sozlamalari» item in each section over settings on
@@ -667,114 +606,6 @@ async function saveNotice() {
   }
 }
 
-// The staff posted to every group before its flight (bot services/staff_phones.py,
-// wishlist 10, owner 09.12.2026): one message per city — the collage of the city's people
-// with the list under it, between the office's text before and after it. Photos, hours
-// and numbers are typed on the Xodimlar cards; hidden against an older API.
-type PhoneCity = 'madina' | 'makka'
-const PHONE_CITIES: { value: PhoneCity; label: string }[] = [
-  { value: 'madina', label: 'Madina' },
-  { value: 'makka', label: 'Makka' },
-]
-interface CityPreview {
-  city: PhoneCity; people: number; with_photo: number; list: string | null
-}
-const phonesAvailable = ref(true)
-const phonesEnabled = ref(false)
-const phonesDays = ref<number | ''>(1)
-const phonesTime = ref('10:00')
-const phonesCity = ref<PhoneCity>('madina')
-const phonesTexts = ref<Record<string, string>>({
-  madina_before: '', madina_after: '', makka_before: '', makka_after: '',
-})
-const phonesCities = ref<CityPreview[]>([])
-const phonesCaptionLimit = ref(1024)
-const collageUrls = ref<Record<string, string>>({})
-const phonesLoaded = ref(false)
-const phonesSaving = ref(false)
-const phonesMessage = ref('')
-const phonesMessageType = ref<'success' | 'error'>('success')
-const phonesDaysValid = computed(() => Number.isInteger(phonesDays.value)
-  && (phonesDays.value as number) >= 0 && (phonesDays.value as number) <= 30)
-
-const cityPreview = (city: PhoneCity) => phonesCities.value.find(c => c.city === city)
-// What a group reads under the picture, as it is being typed: the texts around the list,
-// built the way the bot builds it (its marks made into Telegram HTML; the list is the
-// server's own HTML, names already escaped there).
-const phonesPreviewHtml = computed(() => {
-  const city = phonesCity.value
-  return [cardHtml(phonesTexts.value[`${city}_before`]?.trim()), cityPreview(city)?.list ?? '',
-    cardHtml(phonesTexts.value[`${city}_after`]?.trim())].filter(Boolean).join('\n\n')
-})
-// Telegram counts the caption after the tags, in UTF-16 units — as String.length does.
-const phonesCaptionLen = computed(() => htmlText(phonesPreviewHtml.value).length)
-
-function showPhones(data: { is_enabled: boolean; days_before: number; send_time: string;
-  cities: CityPreview[]; caption_limit: number } & Record<string, any>) {
-  phonesEnabled.value = data.is_enabled
-  phonesDays.value = data.days_before
-  phonesTime.value = data.send_time
-  for (const key of Object.keys(phonesTexts.value)) phonesTexts.value[key] = data[key] || ''
-  phonesCities.value = data.cities || []
-  phonesCaptionLimit.value = data.caption_limit || 1024
-  loadCollages()
-}
-
-async function loadCollages() {
-  // The picture exactly as the groups get it; behind the login, so read as a blob.
-  for (const c of PHONE_CITIES) {
-    const old = collageUrls.value[c.value]
-    let url = ''
-    if (cityPreview(c.value)?.with_photo) {
-      try {
-        const { data } = await api.get(`/staff-phones/collage/${c.value}`, { responseType: 'blob' })
-        url = URL.createObjectURL(data)
-      } catch { /* the text preview still shows */ }
-    }
-    if (old) URL.revokeObjectURL(old)
-    collageUrls.value = { ...collageUrls.value, [c.value]: url }
-  }
-}
-onBeforeUnmount(() => Object.values(collageUrls.value).forEach(u => u && URL.revokeObjectURL(u)))
-
-async function loadPhones() {
-  try {
-    const { data } = await api.get('/staff-phones')
-    showPhones(data)
-    phonesLoaded.value = true
-  } catch (e: any) {
-    if (e?.response?.status === 404) {
-      phonesAvailable.value = false
-      return
-    }
-    phonesMessage.value = "Yuklab bo'lmadi"
-    phonesMessageType.value = 'error'
-  }
-}
-
-async function savePhones() {
-  phonesSaving.value = true
-  phonesMessage.value = ''
-  try {
-    const { data } = await api.put('/staff-phones', {
-      is_enabled: phonesEnabled.value,
-      days_before: phonesDays.value,
-      send_time: phonesTime.value,
-      ...phonesTexts.value,
-    })
-    showPhones(data)
-    phonesMessage.value = 'Saqlandi'
-    phonesMessageType.value = 'success'
-    setTimeout(() => (phonesMessage.value = ''), 3000)
-  } catch (e: any) {
-    const detail = e?.response?.data?.detail
-    phonesMessage.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
-    phonesMessageType.value = 'error'
-  } finally {
-    phonesSaving.value = false
-  }
-}
-
 // The channel pilgrims' thanks are forwarded to (bot services/thanks_channel.py). Offered:
 // the channels the bot was made an admin of with the right to post.
 interface ThanksChannel { chat_id: number; title: string | null }
@@ -950,7 +781,6 @@ watch(() => props.section, (section) => {
     loadThanks()
   } else {
     loadNotice()
-    loadPhones()
   }
 }, { immediate: true })
 </script>
