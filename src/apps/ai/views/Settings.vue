@@ -49,6 +49,8 @@
           </div>
         </div>
 
+        <GroupInviteCard />
+
         <div class="card p-5 space-y-4">
           <h2 class="section-title">Safar oldi majlisi</h2>
           <label class="flex items-center gap-3 h-9 text-sm text-gray-700 cursor-pointer">
@@ -291,6 +293,7 @@ import { computed, ref, watch } from 'vue'
 import ComplaintsGroupCard from '../components/ComplaintsGroupCard.vue'
 import ContactsPostCard from '../components/ContactsPostCard.vue'
 import GroupGuardCard from '../components/GroupGuardCard.vue'
+import GroupInviteCard from '../components/GroupInviteCard.vue'
 import GroupOpenCard from '../components/GroupOpenCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
