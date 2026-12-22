@@ -71,6 +71,24 @@
               </label>
             </div>
           </div>
+          <div v-if="majlisScheduleShown" class="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div class="w-full sm:w-72">
+              <label class="label" for="majlis-chat">Tasdiqlangan jadval boradigan guruh</label>
+              <select id="majlis-chat" v-model="majlis.schedule_chat_id" class="input" :disabled="!majlisLoaded">
+                <option :value="null">Tanlanmagan</option>
+                <option v-for="c in majlisChoices" :key="c.chat_id" :value="c.chat_id">
+                  {{ c.title || c.chat_id }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="majlis-topic">Mavzu (topic) ID</label>
+              <input id="majlis-topic" v-model.trim="majlisTopic" type="text" inputmode="numeric"
+                placeholder="ixtiyoriy" class="input w-32" :disabled="!majlisLoaded || !majlis.schedule_chat_id"
+                @change="takeMajlisTopicLink" />
+            </div>
+          </div>
+          <p v-if="!majlisTopicValid" class="error-text">Mavzu ID son bo'lsin</p>
           <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
             <div class="w-full sm:w-72">
               <label class="label" for="majlis-slots">Majlis vaqtlari</label>
@@ -115,7 +133,7 @@
             <span v-if="majlisMessage" class="text-sm" :class="majlisMessageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
               {{ majlisMessage }}
             </span>
-            <button class="btn btn-primary" :disabled="majlisSaving || !majlisLoaded" @click="saveMajlis">
+            <button class="btn btn-primary" :disabled="majlisSaving || !majlisLoaded || !majlisTopicValid" @click="saveMajlis">
               {{ majlisSaving ? 'Saqlanmoqda...' : 'Saqlash' }}
             </button>
           </div>
@@ -715,8 +733,31 @@ const majlis = ref({
   announce_time: '10:00',
   needs_confirm: true,
   confirm_admin_ids: [] as number[],
+  schedule_chat_id: null as number | null,
 })
 const majlisLoaded = ref(false)
+// Where the confirmed plan is posted as a schedule (bot services/majlis_schedule.py, owner
+// 22.12.2026). The same choice as the links card; hidden against an older API without it.
+const majlisHasSchedule = ref(false)
+const majlisScheduleShown = computed(() => majlisHasSchedule.value && majlis.value.needs_confirm)
+const majlisTopic = ref('')
+const majlisSavedChat = ref<LinkChat | null>(null)
+const majlisTopicValid = computed(() => !majlisScheduleShown.value || !majlis.value.schedule_chat_id
+  || majlisTopic.value === '' || /^[1-9]\d{0,9}$/.test(majlisTopic.value))
+const majlisChoices = computed(() => {
+  const saved = majlisSavedChat.value
+  return saved && !linkChats.value.some((c) => c.chat_id === saved.chat_id)
+    ? [saved, ...linkChats.value]
+    : linkChats.value
+})
+
+function takeMajlisTopicLink() {
+  const m = TOPIC_LINK.exec(majlisTopic.value)
+  if (!m) return
+  majlisTopic.value = m[2]
+  const chat = Number(`-100${m[1]}`)
+  if (majlisChoices.value.some((c) => c.chat_id === chat)) majlis.value.schedule_chat_id = chat
+}
 // Who gets the list to confirm (owner 05.12.2026): the active Adminlar, plus a ticked
 // one switched off since — so it can be unticked.
 const majlisAdmins = ref<{ telegram_id: number; name: string | null; username: string | null }[]>([])
@@ -739,10 +780,20 @@ const majlisSaving = ref(false)
 const majlisMessage = ref('')
 const majlisMessageType = ref<'success' | 'error'>('success')
 
+function showMajlis(data: any) {
+  const { schedule_chat_title, schedule_topic_id, ...rest } = data
+  majlis.value = { ...majlis.value, ...rest }
+  majlisHasSchedule.value = 'schedule_chat_id' in data
+  majlisTopic.value = schedule_topic_id ? String(schedule_topic_id) : ''
+  majlisSavedChat.value = data.schedule_chat_id
+    ? { chat_id: data.schedule_chat_id, title: schedule_chat_title }
+    : null
+}
+
 async function loadMajlis() {
   try {
     const { data } = await api.get('/majlis/settings')
-    majlis.value = { ...majlis.value, ...data }
+    showMajlis(data)
     majlisLoaded.value = true
   } catch {
     majlisMessage.value = 'Yuklab bo\'lmadi'
@@ -754,8 +805,16 @@ async function saveMajlis() {
   majlisSaving.value = true
   majlisMessage.value = ''
   try {
-    const { data } = await api.put('/majlis/settings', majlis.value)
-    majlis.value = { ...majlis.value, ...data }
+    const { schedule_chat_id, ...rest } = majlis.value
+    const { data } = await api.put('/majlis/settings', {
+      ...rest,
+      // Sent only while they are on the screen; left out = kept as stored.
+      ...(majlisScheduleShown.value ? {
+        schedule_chat_id,
+        schedule_topic_id: schedule_chat_id && majlisTopic.value ? Number(majlisTopic.value) : null,
+      } : {}),
+    })
+    showMajlis(data)
     majlisMessage.value = 'Saqlandi'
     majlisMessageType.value = 'success'
     setTimeout(() => (majlisMessage.value = ''), 3000)
