@@ -55,7 +55,7 @@
             {{ d.over }} kishiga joy yetmadi
           </p>
 
-          <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+          <div class="grid gap-3 max-md:grid-cols-1 md:grid-cols-2 2xl:grid-cols-4">
             <div v-for="s in d.slots" :key="s.time" class="rounded-xl border border-gray-100 p-3 space-y-2.5">
               <div class="flex items-baseline gap-2">
                 <span class="text-lg font-semibold text-gray-900 tabular-nums">{{ s.time }}</span>
@@ -72,7 +72,7 @@
                 <div class="flex items-center gap-2">
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-sm font-medium text-gray-900 tabular-nums">#{{ g.label || g.id }}</span>
+                      <span class="text-sm font-medium text-gray-900 tabular-nums">{{ g.label ? `#${g.label}` : 'Raqamsiz guruh' }}</span>
                       <span class="text-xs text-gray-500 tabular-nums whitespace-nowrap">{{ g.people }} kishi</span>
                       <font-awesome-icon v-if="g.announce_status === 'sent'" icon="circle-check"
                         class="w-3.5 h-3.5 text-emerald-600 shrink-0" title="E'lon yuborildi" />
@@ -209,6 +209,10 @@ async function confirmDay(d: MajlisDay) {
   try {
     const { data } = await api.post(`/majlis/days/${d.majlis_date}/confirm`, { signature: d.pending_sig })
     toast.success(data.sent ? `Tasdiqlandi · ${data.sent} ta guruhga e'lon yuborildi` : 'Tasdiqlandi')
+    // The staff group did not take the confirmed schedule (null = no group is chosen).
+    if (data.schedule === false) {
+      toast.error('Jadval xodimlar guruhiga yuborilmadi — Safar sozlamalarini tekshiring')
+    }
   } catch (e: any) {
     toast.error(e?.response?.data?.detail || 'Xatolik yuz berdi')
   } finally {
