@@ -698,7 +698,11 @@
                               </div>
                               <div class="sn-pans-bar"><i :style="{ width: share(o.count, pollDetail[p.post_id]!.data!.total) + '%' }"></i></div>
                               <ul v-if="o.voters.length" class="sn-pans-names">
-                                 <li v-for="(v, k) in o.voters" :key="k">{{ v.name || '—' }}<small v-if="v.username"> @{{ v.username }}</small></li>
+                                 <li v-for="(v, k) in o.voters" :key="k">
+                                    <a v-if="v.username" :href="voterLink(v.username)" target="_blank" rel="noopener noreferrer"
+                                       title="Telegramda yozish">{{ v.name || '—' }}<small> @{{ v.username }}</small></a>
+                                    <span v-else>{{ v.name || '—' }}</span>
+                                 </li>
                               </ul>
                            </div>
                         </template>
@@ -2175,6 +2179,10 @@ function share(count: number, total: number) {
    return total ? Math.round((count / total) * 100) : 0
 }
 
+/** The voter's own chat in Telegram (owner, 2026-12-23: a name opens the person's DM). Only
+ *  a @username makes one: Telegram opens no chat by user id from a link outside of it. */
+const voterLink = (username: string) => `https://t.me/${encodeURIComponent(username.replace(/^@/, ''))}`
+
 /** When the poll went out, in the viewer's time: «25.11.2026, 20:00». */
 function sentLabel(iso: string) {
    const d = new Date(iso)
@@ -2898,8 +2906,13 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 .sn-pans-bar { height: 5px; margin-top: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
 .sn-pans-bar i { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .sn-pans-names { display: flex; flex-wrap: wrap; gap: 4px 6px; list-style: none; margin: 7px 0 0; padding: 0; }
-.sn-pans-names li { font-size: 12.5px; color: var(--ink-2); background: #faf9f6; border: 1px solid var(--line-soft);
-   border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; }
+.sn-pans-names li { display: flex; min-width: 0; }
+.sn-pans-names a, .sn-pans-names span { font-size: 12.5px; color: var(--ink-2); background: #faf9f6;
+   border: 1px solid var(--line-soft); border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; }
+.sn-pans-names a { color: var(--brand); background: var(--brand-tint); border-color: #cfe0d7; font-weight: 600; text-decoration: none; }
+.sn-pans-names a small { font-weight: 400; }
+.sn-pans-names a:hover { background: #dcebe3; }
+.sn-pans-names a:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .sn-pans-names small { color: var(--muted); font-size: 11.5px; }
 @media (prefers-reduced-motion: reduce) { .sn-poll-chev { transition: none; } }
 
