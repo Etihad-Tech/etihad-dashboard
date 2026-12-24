@@ -159,7 +159,7 @@
 
          <!-- ─────────── FORM ─────────── -->
          <main v-if="current" class="sn-main">
-            <button type="button" class="sn-back sn-back-mobile" @click="current = null">
+            <button type="button" class="sn-back sn-back-mobile" @click="closeForm">
                <Icon name="back" :size="16" /> Ro'yxat
             </button>
 
@@ -259,16 +259,25 @@
                      @click="removePilgrim(current)">Ro'yxatdan o'chirish</button>
                </div>
 
-               <div v-if="isSaved" class="sn-banner sn-banner-ok">
+               <div v-if="editing" class="sn-banner sn-banner-warn">
+                  <Icon name="edit" :size="15" />
+                  <span>Tahrirlanmoqda<template v-if="savedScore !== null"> — saqlangani <b>{{ savedScore }} ball</b></template></span>
+               </div>
+               <div v-else-if="isSaved" class="sn-banner sn-banner-ok">
                   <Icon name="check" :size="15" />
                   <span>
                      Saqlangan — <b>{{ savedScore === null ? "Q1 to'liq emas" : savedScore + ' ball' }}</b><template v-if="current.kpi_excluded"> · {{ KPI_OUT.toLowerCase() }}</template>
                   </span>
                   <!-- Taken out by the owner's CRM check (2026-11-10); one click puts it back. -->
                   <button v-if="isAdmin && current.kpi_excluded" type="button" class="sn-link" @click="setCounted(current, true)">Hisobga qaytarish</button>
-                  <button v-if="nextPilgrim" type="button" class="sn-btn sn-btn-primary sn-banner-btn" @click="open(nextPilgrim)">
-                     Keyingisi <Icon name="chevron" :size="14" />
-                  </button>
+                  <span class="sn-banner-end">
+                     <button type="button" class="sn-btn sn-banner-btn" :disabled="saving || editLoading" @click="startEdit">
+                        <Icon name="edit" :size="13" /> Tahrirlash
+                     </button>
+                     <button v-if="nextPilgrim" type="button" class="sn-btn sn-btn-primary sn-banner-btn" @click="open(nextPilgrim)">
+                        Keyingisi <Icon name="chevron" :size="14" />
+                     </button>
+                  </span>
                </div>
             </section>
 
@@ -302,28 +311,28 @@
                         <div v-if="r.type === 'choice'" class="sn-strip sn-strip-choice" role="group" :aria-label="rowLabel(r)">
                            <button v-for="c in r.choices" :key="String(c.v)" type="button"
                               :class="answers[r.k] === c.v ? ['sel', choiceBand(c.v)] : []"
-                              :aria-pressed="answers[r.k] === c.v" :disabled="isSaved" @click="setAns(r.k, c.v)">{{ c.l }}</button>
+                              :aria-pressed="answers[r.k] === c.v" :disabled="locked" @click="setAns(r.k, c.v)">{{ c.l }}</button>
                         </div>
                         <!-- 1–5 only on a survey STARTED before the switch to 0–10. -->
                         <div v-else class="sn-strip" :class="{ 'sn-strip-10': !isFive(r) }" role="group" :aria-label="rowLabel(r)">
                            <button v-for="v in scaleValues(r)" :key="v" type="button"
                               :class="answers[r.k] === v ? ['sel', band(r, v)] : []"
-                              :aria-pressed="answers[r.k] === v" :disabled="isSaved" @click="setAns(r.k, v)">{{ v }}</button>
+                              :aria-pressed="answers[r.k] === v" :disabled="locked" @click="setAns(r.k, v)">{{ v }}</button>
                         </div>
                         <!-- «0» is an ANSWER (the harshest); only «—» skips, and a
                              skipped row is excluded from every mean. -->
                         <button type="button" class="sn-skip" :class="{ sel: answers[r.k] === null && touched.has(r.k) }"
-                           :disabled="isSaved" title="Javob bermadi" @click="setAns(r.k, null)">—</button>
+                           :disabled="locked" title="Javob bermadi" @click="setAns(r.k, null)">—</button>
                      </div>
                   </div>
                   <!-- A low answer is saved only with its reason (owner, 2026-10-09). -->
                   <div v-if="needsReason(r.k)" class="sn-reason" :class="{ missing: !hasReason(r.k) }">
                      <label :for="'why-' + r.k">
                         {{ r.type === 'choice' ? "Nega «Yo'q»?" : 'Nega past baho?' }}
-                        <span v-if="!isSaved" class="sn-req">majburiy</span>
+                        <span v-if="!locked && !neverAsked(r.k)" class="sn-req">majburiy</span>
                      </label>
                      <textarea :id="'why-' + r.k" :ref="(el) => setReasonEl(r.k, el)" v-model="reasons[r.k]" rows="2"
-                        :disabled="isSaved" :placeholder="REASON_PLACEHOLDER"
+                        :disabled="locked" :placeholder="REASON_PLACEHOLDER"
                         @keydown.enter.exact.prevent="reasonDone(r.k)" @keydown.esc.prevent="reasonDone(r.k)"></textarea>
                   </div>
                </div>
@@ -342,7 +351,7 @@
                   <div class="sn-reason" :class="{ missing: !hasReason(k) }">
                      <label :for="'why-' + k">Nega past baho? <span class="sn-req">majburiy</span></label>
                      <textarea :id="'why-' + k" :ref="(el) => setReasonEl(k, el)" v-model="reasons[k]" rows="2"
-                        :disabled="isSaved" :placeholder="REASON_PLACEHOLDER"></textarea>
+                        :disabled="locked" :placeholder="REASON_PLACEHOLDER"></textarea>
                   </div>
                </div>
             </section>
@@ -358,12 +367,12 @@
                <div v-for="(pr, i) in problems" :key="i" class="sn-prob">
                   <div class="sn-prob-grid">
                      <label>Joy
-                        <select v-model="pr.joy" class="sn-select" :disabled="isSaved">
+                        <select v-model="pr.joy" class="sn-select" :disabled="locked">
                            <option>Makka</option><option>Madina</option>
                            <option>Jidda</option><option>Toshkent</option>
                         </select></label>
                      <label>Mas'ul
-                        <select v-model="pr.masul" class="sn-select" :disabled="isSaved">
+                        <select v-model="pr.masul" class="sn-select" :disabled="locked">
                            <option value="ellikboshi">Ellikboshi{{ groupInfo ? ' — ' + groupInfo.ellikboshi_username : '' }}</option>
                            <option value="ishchi_guruh">Tashkiliy guruh</option>
                            <option value="shifokor">Shifokor</option>
@@ -375,19 +384,19 @@
                            <option value="none">Hech kim (tashqi sabab)</option>
                         </select></label>
                      <label>Jiddiylik
-                        <select v-model="pr.jiddiylik" class="sn-select" :disabled="isSaved">
+                        <select v-model="pr.jiddiylik" class="sn-select" :disabled="locked">
                            <option value="kichik">Kichik (−5)</option>
                            <option value="orta">O'rta (−10)</option>
                            <option value="jiddiy">Jiddiy (−15)</option>
                         </select></label>
                   </div>
                   <div class="sn-prob-text">
-                     <input v-model="pr.text" :disabled="isSaved" placeholder="Muammo mohiyati" class="sn-input" />
-                     <button v-if="!isSaved" type="button" class="sn-iconbtn sn-danger-hover" title="Muammoni o'chirish"
+                     <input v-model="pr.text" :disabled="locked" placeholder="Muammo mohiyati" class="sn-input" />
+                     <button v-if="!locked" type="button" class="sn-iconbtn sn-danger-hover" title="Muammoni o'chirish"
                         @click="problems.splice(i, 1)"><Icon name="trash" :size="15" /></button>
                   </div>
                </div>
-               <button v-if="!isSaved" type="button" class="sn-btn sn-btn-soft"
+               <button v-if="!locked" type="button" class="sn-btn sn-btn-soft"
                   @click="problems.push({ joy: 'Makka', masul: 'ellikboshi', jiddiylik: 'kichik', text: '' })">
                   <Icon name="plus" :size="14" /> Muammo qo'shish</button>
                <p v-else-if="!problems.length" class="sn-muted">Muammo yozilmagan.</p>
@@ -398,7 +407,7 @@
                   <span class="sn-qnum">{{ BLOCKS.length + 2 }}</span>
                   <h3 class="sn-qtitle">Yanada yaxshi bo'lishimiz uchun nima kerak?</h3>
                </header>
-               <textarea v-model="suggestion" :disabled="isSaved" class="sn-input" rows="3"
+               <textarea v-model="suggestion" :disabled="locked" class="sn-input" rows="3"
                   placeholder="Ziyoratchining taklifini o'z so'zlari bilan yozing."></textarea>
             </section>
             <section class="sn-card sn-qcard">
@@ -407,7 +416,7 @@
                   <h3 class="sn-qtitle">Bizni tanlashingizga nima sabab bo'ldi?</h3>
                   <span class="sn-tag">marketing · baholanmaydi</span>
                </header>
-               <textarea v-model="choiceReason" :disabled="isSaved" class="sn-input" rows="2"
+               <textarea v-model="choiceReason" :disabled="locked" class="sn-input" rows="2"
                   placeholder="Tavsiya, reklama, narx, oldingi safar …"></textarea>
             </section>
 
@@ -442,7 +451,7 @@
                   <span class="sn-progress-num"><b>{{ answeredCount }}</b>/{{ totalKeys }} savol</span>
                   <span class="sn-progress-bar"><i :style="{ width: (totalKeys ? answeredCount / totalKeys * 100 : 0) + '%' }"></i></span>
                </div>
-               <button v-if="missingReasons.length && !isSaved" type="button" class="sn-missing" @click="focusReason(missingReasons[0])">
+               <button v-if="missingReasons.length && !locked" type="button" class="sn-missing" @click="focusReason(missingReasons[0])">
                   <Icon name="alert" :size="14" /> {{ missingReasons.length }} ta past bahoga sabab yozilmagan
                </button>
                <span v-else-if="draftState" class="sn-draft" :class="{ bad: draftState.endsWith('!') }">{{ draftState }}</span>
@@ -450,7 +459,17 @@
                   <span class="sn-savebar-ell" title="Ellikboshi bahosi — taxminiy">
                      Ellikboshi: <b>{{ preview.ell === null ? '—' : preview.ell }}</b>/100
                   </span>
-                  <button v-if="isSaved && nextPilgrim" type="button" class="sn-btn sn-btn-primary sn-btn-lg" @click="open(nextPilgrim)">
+                  <button v-if="isSaved && !editing" type="button" class="sn-btn sn-btn-lg" :disabled="saving || editLoading" @click="startEdit">
+                     <Icon name="edit" :size="14" /> Tahrirlash
+                  </button>
+                  <template v-if="editing">
+                     <button type="button" class="sn-btn sn-btn-lg" :disabled="saving" @click="cancelEdit">Bekor qilish</button>
+                     <button type="button" class="sn-btn sn-btn-primary sn-btn-lg" :disabled="saving || !editDirty"
+                        :title="missingReasons.length ? 'Avval past baholarga sabab yozing' : ''" @click="saveEdit">
+                        {{ saving ? 'Saqlanmoqda…' : 'Saqlash' }}
+                     </button>
+                  </template>
+                  <button v-else-if="isSaved && nextPilgrim" type="button" class="sn-btn sn-btn-primary sn-btn-lg" @click="open(nextPilgrim)">
                      Keyingi ziyoratchi <Icon name="chevron" :size="14" />
                   </button>
                   <button v-else type="button" class="sn-btn sn-btn-primary sn-btn-lg" :disabled="isSaved || saving"
@@ -981,6 +1000,14 @@ const suggestion = ref('')
 const choiceReason = ref('')
 const touched = reactive(new Set<string>())
 const isSaved = ref(false)
+// A saved survey opened for correction (owner, 2026-12-24). Nothing is autosaved here: the
+// saved rating stands as it was until «Saqlash». `editBase` is what the server holds.
+const editing = ref(false)
+const editLoading = ref(false)
+const editBase = ref<any>(null)
+const editStart = ref('')
+/** The answers cannot be touched: saved and not being corrected. */
+const locked = computed(() => isSaved.value && (!editing.value || saving.value))
 // The scale of the OPEN survey's 'scale' rows. 10 for every survey begun since
 // 2026-09-26; 5 only for one begun before — its answers are 1–5 numbers and must be
 // read, shown and scored as such. Sent as `answers._scale`, which kpi.py reads.
@@ -1025,11 +1052,17 @@ function hasReason(k: string): boolean {
    return !!(reasons[k] || '').trim()
 }
 function needsReason(k: string): boolean {
-   return isLowValue(k, answers[k]) || (isSaved.value && hasReason(k))
+   return isLowValue(k, answers[k]) || (locked.value && hasReason(k))
+}
+/** A low answer saved before reasons were asked for (2026-10-09) and left as it was —
+ *  correcting something else must not need a reason nobody has. The server's rule too. */
+function neverAsked(k: string): boolean {
+   const b = editing.value ? editBase.value : null
+   return !!b && b.answers?.[k] === answers[k] && !(b.reasons?.[k] || '').trim()
 }
 const missingReasons = computed(() => {
    const order = ALL_KEYS.value
-   return lowKeys.value.filter((k) => !hasReason(k))
+   return lowKeys.value.filter((k) => !hasReason(k) && !neverAsked(k))
       .sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999))
 })
 /** Low answers to a key the form does not show (an old draft's retired question). */
@@ -1694,6 +1727,7 @@ watch(() => current.value?.id, () => {
    showAllGroups.value = false
    editingName.value = null
    editingPhone.value = null
+   stopEdit()
 })
 
 /** The picker's options. Narrowed to the groups that departed on the day Bitrix
@@ -1810,7 +1844,10 @@ async function loadGroups() {
    groups.value = ((await api.get('/survey/groups')).data as any[]).slice().sort(byNumberDesc)
 }
 
-function open(p: any) {
+async function open(p: any) {
+   if (editing.value && current.value?.id === p.id) return
+   if (editDirty.value && !(await leaveEdit())) return
+   stopEdit()
    // An answer given in the last 800 ms still waits on the autosave timer — it belongs
    // to the pilgrim being left, so it goes now, before the form is cleared.
    if (draftTimer && current.value && !isSaved.value) { clearTimeout(draftTimer); void pushDraft() }
@@ -1818,15 +1855,7 @@ function open(p: any) {
    pickedGroup.value = p.chat_id
    isSaved.value = p.survey_status === 'saved'
    savedScore.value = p.ell_score ?? null
-   // EVERY key, not just the asked ones: an old draft's retired `q5_workgroup` is not in
-   // the questionnaire, and clearing only those would carry it into the next survey.
-   for (const k of Object.keys(answers)) delete answers[k]
-   for (const k of Object.keys(reasons)) delete reasons[k]
-   scale.value = 10
-   touched.clear()
-   problems.value = []
-   suggestion.value = ''
-   choiceReason.value = ''
+   fillForm(null)
    draftState.value = ''
    alsoIds.clear()
    extraPeerIds.value = []
@@ -1838,19 +1867,108 @@ function open(p: any) {
    void resumeDraft(p.id)
 }
 
+/** Put what the server holds on the form — null = a clean one. */
+function fillForm(data: any) {
+   // EVERY key, not just the asked ones: an old draft's retired `q5_workgroup` is not in
+   // the questionnaire, and clearing only those would carry it into the next survey.
+   for (const k of Object.keys(answers)) delete answers[k]
+   for (const k of Object.keys(reasons)) delete reasons[k]
+   touched.clear()
+   const a = data?.answers || {}
+   // No marker + a scored row already answered = begun on the old 1–5 form.
+   scale.value = a._scale === 10 ? 10 : SCALE_KEYS.some((k) => a[k] != null) ? 5 : 10
+   Object.assign(answers, a)
+   Object.assign(reasons, data?.reasons || {})
+   for (const k of Object.keys(a)) touched.add(k)
+   problems.value = data?.problems || []
+   suggestion.value = data?.suggestion || ''
+   choiceReason.value = data?.choice_reason || ''
+}
+
+// ── correcting a saved survey (owner, 2026-12-24) ───────────────────────────────────
+const editDirty = computed(() => editing.value && JSON.stringify(draftPayload()) !== editStart.value)
+
+function stopEdit() {
+   editing.value = false
+   editBase.value = null
+}
+
+async function startEdit() {
+   const p = current.value
+   if (!p || !isSaved.value || editing.value) return
+   editLoading.value = true
+   try {
+      // Read again, never the form as it stands: a survey that failed to load shows empty,
+      // and saving THAT would wipe the answers.
+      const { data } = await api.get(`/survey/${p.id}/draft`)
+      if (!isOpen(p)) return
+      if (data?.status !== 'saved') throw new Error('not saved')
+      fillForm(data)
+      editBase.value = JSON.parse(JSON.stringify(data))
+      editStart.value = JSON.stringify(draftPayload())
+      editing.value = true
+   } catch (e: any) {
+      toast.error(errText(e, "So'rovnoma yuklanmadi"))
+   } finally { editLoading.value = false }
+}
+
+function cancelEdit() {
+   fillForm(editBase.value)
+   stopEdit()
+}
+
+/** Leaving with corrections not saved asks first. True = go on. */
+async function leaveEdit(): Promise<boolean> {
+   if (!editDirty.value || saving.value) return true
+   return confirm({
+      title: "O'zgarishlar saqlanmagan",
+      message: "Chiqsangiz, tahrir yo'qoladi. Saqlangan baho o'zgarmaydi",
+      confirmText: 'Saqlamasdan chiqish',
+      cancelText: 'Tahrirga qaytish',
+      icon: 'triangle-exclamation',
+   })
+}
+
+async function closeForm() {
+   if (await leaveEdit()) current.value = null
+}
+
+async function saveEdit() {
+   const cur = current.value
+   if (!cur || !editing.value || saving.value) return
+   if (missingReasons.value.length) {
+      toast.error(`${missingReasons.value.length} ta past bahoga sabab yozing`)
+      focusReason(missingReasons.value[0])
+      return
+   }
+   const was = savedScore.value
+   saving.value = true
+   try {
+      const { data } = await api.put(`/survey/${cur.id}/saved`, draftPayload())
+      cur.ell_score = data.ell_score
+      if (isOpen(cur)) {
+         savedScore.value = data.ell_score
+         // The server keeps the reasons of low answers only.
+         for (const k of Object.keys(reasons)) if (!isLowValue(k, answers[k])) delete reasons[k]
+         stopEdit()
+      }
+      toast.success(data.ell_score === null ? "Saqlandi — Q1 to'liq emas"
+         : was !== null && was !== data.ell_score ? `Saqlandi — ${was} → ${data.ell_score} ball`
+         : `Saqlandi — ${data.ell_score} ball`)
+      await Promise.all([loadQueue(), loadGroups()])
+   } catch (e: any) {
+      const missing = e?.response?.data?.detail?.missing_reasons
+      if (Array.isArray(missing) && missing.length && isOpen(cur)) focusReason(missing[0])
+      toast.error(`${cur.full_name}: ${errText(e, 'Saqlanmadi')}`)
+   } finally { saving.value = false }
+}
+
 async function resumeDraft(pid: number) {
    try {
       const { data } = await api.get(`/survey/${pid}/draft`)
-      if (current.value?.id !== pid || !data) return
-      const a = data.answers || {}
-      // No marker + a scored row already answered = begun on the old 1–5 form.
-      scale.value = a._scale === 10 ? 10 : SCALE_KEYS.some((k) => a[k] != null) ? 5 : 10
-      Object.assign(answers, a)
-      Object.assign(reasons, data.reasons || {})
-      for (const k of Object.keys(a)) touched.add(k)
-      problems.value = data.problems || []
-      suggestion.value = data.suggestion || ''
-      choiceReason.value = data.choice_reason || ''
+      // Under a correction the form is the specialist's: a late answer must not undo it.
+      if (current.value?.id !== pid || !data || editing.value) return
+      fillForm(data)
       // Loading a draft is not an edit: the autosave watcher must not echo it back.
       nextTick(() => { clearTimeout(draftTimer); draftTimer = null; draftState.value = '' })
    } catch { /* no draft yet — a clean form is the right state */ }
@@ -1879,7 +1997,7 @@ function setAns(k: string, v: any) {
  *  and a zero are different facts — one keeps the survey out of the mean, the other
  *  scores it at nothing. */
 function onKey(e: KeyboardEvent) {
-   if (!current.value || isSaved.value || importFor.value !== null || reportOpen.value || pollsOpen.value
+   if (!current.value || locked.value || importFor.value !== null || reportOpen.value || pollsOpen.value
       || checkFor.value !== null) return
    const tag = (e.target as HTMLElement)?.tagName
    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
@@ -2678,8 +2796,9 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 
 .sn-banner { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 10px 12px; border-radius: 12px; }
 .sn-banner-warn { background: var(--mid-tint); color: #7a4b07; }
-.sn-banner-ok { background: var(--good-tint); color: #145c3c; }
-.sn-banner-btn { margin-left: auto; height: 30px; }
+.sn-banner-ok { background: var(--good-tint); color: #145c3c; flex-wrap: wrap; }
+.sn-banner-end { margin-left: auto; display: flex; gap: 8px; }
+.sn-banner-btn { height: 30px; }
 
 .sn-callrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .sn-callrow-del { margin-left: auto; }
