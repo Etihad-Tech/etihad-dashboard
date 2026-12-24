@@ -49,6 +49,8 @@
           </div>
         </div>
 
+        <GroupLinkSendCard />
+
         <GroupInviteCard />
 
         <div class="card p-5 space-y-4">
@@ -312,6 +314,7 @@ import ComplaintsGroupCard from '../components/ComplaintsGroupCard.vue'
 import ContactsPostCard from '../components/ContactsPostCard.vue'
 import GroupGuardCard from '../components/GroupGuardCard.vue'
 import GroupInviteCard from '../components/GroupInviteCard.vue'
+import GroupLinkSendCard from '../components/GroupLinkSendCard.vue'
 import GroupOpenCard from '../components/GroupOpenCard.vue'
 import AppShell from '../../../components/AppShell.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
