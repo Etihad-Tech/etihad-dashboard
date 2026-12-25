@@ -29,8 +29,8 @@
       <span v-if="message" class="text-sm" :class="messageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
         {{ message }}
       </span>
-      <button class="btn btn-primary" :disabled="running || !people" @click="send">
-        {{ running ? `Yuborilmoqda: ${sentNow} kishiga` : people ? `Yuborish: ${chosen.length} ta sana, ${people} kishi` : 'Yuborish' }}
+      <button class="btn btn-primary" :disabled="running || !chosen.length" @click="send">
+        {{ running ? `Yuborilmoqda: ${sentNow} kishiga` : buttonLabel }}
       </button>
     </div>
   </div>
@@ -38,9 +38,10 @@
 
 <script setup lang="ts">
 // «Join your group» sent now to the pilgrims of the chosen flight dates who are not in their
-// group's chat, also to whom it went before, once a day (bot services/group_invites.py
-// send_dates, owner 25.12.2026). The bot works through them in the background, a person a
-// second: this asks how far it is, and finds a sending under way when the page is reopened.
+// group's chat, also to whom it went before, as often as the office presses (bot
+// services/group_invites.py send_dates, owner 25.12.2026). The bot works through them in the
+// background, a person a second: this asks how far it is, and finds a sending under way when
+// the page is reopened.
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import api from '../../../api'
 
@@ -51,6 +52,8 @@ interface Run {
 }
 
 const POLL_MS = 2000
+// Counts older than this are made again when the person comes back to the page.
+const STALE_MS = 5 * 60_000
 
 const available = ref(true)
 const loaded = ref(false)
@@ -64,14 +67,22 @@ const message = ref('')
 const messageType = ref<'success' | 'error'>('success')
 let timer: ReturnType<typeof setTimeout> | null = null
 let closed = false
+let countedAt = 0
+let recounting = false
 
-// Whom a press writes to: not in the chat, and not tried today.
-function left(d: InviteDate): number {
-  return counts.value[d.date]?.left ?? 0
+// Any date can be picked, also one not counted yet or that could not be counted; only where
+// everybody is in the chat already there is nobody to write to.
+function canPick(d: InviteDate): boolean {
+  const c = counts.value[d.date]
+  return !c || c.left > 0
 }
-const canPick = (d: InviteDate) => left(d) > 0
 const chosen = computed(() => dates.value.filter((d) => selected.value.has(d.date) && canPick(d)))
-const people = computed(() => chosen.value.reduce((n, d) => n + left(d), 0))
+const buttonLabel = computed(() => {
+  if (!chosen.value.length) return 'Yuborish'
+  const known = chosen.value.map((d) => counts.value[d.date]?.left)
+  const label = `Yuborish: ${chosen.value.length} ta sana`
+  return known.includes(undefined) ? label : `${label}, ${known.reduce((n: number, c) => n + c!, 0)} kishi`
+})
 
 function toggle(date: string) {
   const next = new Set(selected.value)
@@ -120,6 +131,12 @@ async function count(list: string[]) {
 }
 
 function show(run: Run) {
+  // Nobody to write to and nothing went wrong: they have all joined since the counts.
+  if (!run.sent && !run.refused && !run.error && !run.unreadable.length) {
+    message.value = 'Hamma guruhda'
+    messageType.value = 'success'
+    return
+  }
   const problems: string[] = []
   if (run.error) problems.push(run.error)
   if (run.refused) problems.push(`${run.refused} kishi botni bloklagan`)
@@ -139,7 +156,7 @@ async function follow(run: Run) {
   selected.value = new Set()
   if (!run.dates.length) {
     // The API was restarted in the middle and remembers nothing of it.
-    message.value = "Yuborish to'xtab qoldi, qolganlari uchun qayta bosing"
+    message.value = "Yuborish to'xtab qoldi, qayta bosing"
     messageType.value = 'error'
     await count(dates.value.map((d) => d.date))
     return
@@ -200,9 +217,33 @@ async function load() {
   await count(dates.value.map((d) => d.date))
 }
 
-onMounted(load)
+// The automatic invitations and the pilgrims themselves change the counts while the page
+// stands open in another tab.
+async function refresh() {
+  if (document.visibilityState !== 'visible' || !loaded.value || running.value || recounting) return
+  if (Date.now() - countedAt < STALE_MS) return
+  recounting = true
+  try {
+    await count(dates.value.map((d) => d.date))
+    countedAt = Date.now()
+  } finally {
+    recounting = false
+  }
+}
+
+onMounted(async () => {
+  document.addEventListener('visibilitychange', refresh)
+  recounting = true
+  try {
+    await load()
+    countedAt = Date.now()
+  } finally {
+    recounting = false
+  }
+})
 onUnmounted(() => {
   closed = true
+  document.removeEventListener('visibilitychange', refresh)
   if (timer) clearTimeout(timer)
 })
 </script>
