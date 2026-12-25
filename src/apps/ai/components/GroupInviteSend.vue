@@ -26,7 +26,7 @@
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-3">
-      <span v-if="message" class="text-sm" :class="messageType === 'success' ? 'text-emerald-600' : 'text-rose-600'">
+      <span v-if="message" class="text-sm" :class="MESSAGE_COLOR[messageType]">
         {{ message }}
       </span>
       <button class="btn btn-primary" :disabled="running || !people" @click="send">
@@ -51,6 +51,9 @@ interface Run {
 }
 
 const POLL_MS = 2000
+// Counts older than this are made again when the person comes back to the page.
+const STALE_MS = 5 * 60_000
+const MESSAGE_COLOR = { success: 'text-emerald-600', info: 'text-gray-600', error: 'text-rose-600' }
 
 const available = ref(true)
 const loaded = ref(false)
@@ -61,9 +64,11 @@ const selected = ref(new Set<string>())
 const running = ref(false)
 const sentNow = ref(0)
 const message = ref('')
-const messageType = ref<'success' | 'error'>('success')
+const messageType = ref<keyof typeof MESSAGE_COLOR>('success')
 let timer: ReturnType<typeof setTimeout> | null = null
 let closed = false
+let countedAt = 0
+let recounting = false
 
 // Whom a press writes to: not in the chat, and not tried today.
 function left(d: InviteDate): number {
@@ -119,6 +124,17 @@ async function count(list: string[]) {
   }
 }
 
+// Nobody was written to and nothing went wrong: say why (25.12.2026: the page had been open
+// since before the automatic invitations, promised 49 people and answered with a bare zero).
+function showNobody(run: Run) {
+  const done = run.dates.map((d) => counts.value[d])
+  const sum = (key: 'outside' | 'today') => done.reduce((n, c) => n + (c?.[key] ?? 0), 0)
+  messageType.value = 'info'
+  if (sum('today')) message.value = `Yuborilmadi: ${sum('today')} kishiga bugun yozilgan`
+  else if (done.every((c) => c && !c.outside && !c.unreadable.length)) message.value = 'Yuborilmadi: hamma guruhda'
+  else show(run)
+}
+
 function show(run: Run) {
   const problems: string[] = []
   if (run.error) problems.push(run.error)
@@ -144,8 +160,10 @@ async function follow(run: Run) {
     await count(dates.value.map((d) => d.date))
     return
   }
-  show(run)
+  const nobody = !run.sent && !run.refused && !run.error && !run.unreadable.length
+  if (!nobody) show(run)
   await count(run.dates)
+  if (nobody && !running.value) showNobody(run)
 }
 
 async function poll() {
@@ -200,9 +218,33 @@ async function load() {
   await count(dates.value.map((d) => d.date))
 }
 
-onMounted(load)
+// The automatic invitations and the pilgrims themselves change the counts while the page
+// stands open in another tab.
+async function refresh() {
+  if (document.visibilityState !== 'visible' || !loaded.value || running.value || recounting) return
+  if (Date.now() - countedAt < STALE_MS) return
+  recounting = true
+  try {
+    await count(dates.value.map((d) => d.date))
+    countedAt = Date.now()
+  } finally {
+    recounting = false
+  }
+}
+
+onMounted(async () => {
+  document.addEventListener('visibilitychange', refresh)
+  recounting = true
+  try {
+    await load()
+    countedAt = Date.now()
+  } finally {
+    recounting = false
+  }
+})
 onUnmounted(() => {
   closed = true
+  document.removeEventListener('visibilitychange', refresh)
   if (timer) clearTimeout(timer)
 })
 </script>
