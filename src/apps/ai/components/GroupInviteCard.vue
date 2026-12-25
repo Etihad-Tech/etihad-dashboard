@@ -22,6 +22,8 @@
         {{ saving ? 'Saqlanmoqda...' : 'Saqlash' }}
       </button>
     </div>
+
+    <GroupInviteSend />
   </div>
 </template>
 
@@ -30,6 +32,7 @@
 // days before the flight (bot services/group_invites.py, owner 22.12.2026).
 import { computed, onMounted, ref } from 'vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
+import GroupInviteSend from './GroupInviteSend.vue'
 import api from '../../../api'
 
 const available = ref(true)
