@@ -201,7 +201,7 @@ export const exportSheet = async (path: string) => { await api.post(`/api/export
 /** One post the pilgrim bot was handed and still has: a trip's post, or a mass post
  *  («Ommaviy post · Faqat kabinetga») that went to every cabinet user. */
 export interface CabinetItem {
-  kind: 'post' | 'broadcast'
+  kind: 'post' | 'broadcast' | 'announcement'
   id: number
   trip_id: string | null
   trip_name: string | null
@@ -218,14 +218,64 @@ export interface CabinetItem {
   sent_at: string
 }
 
+/** One group of an announcement. `sent` false: the pilgrim bot has not taken it (yet).
+ *  `delivered` null: the group's files were still going out when it answered. */
+export interface AnnouncementGroup {
+  trip_id: string
+  name: string
+  start_date: string | null
+  sent: boolean
+  recipients: number | null
+  delivered: number | null
+}
+
+/** «E'lon yuborish» (owner, 2026-12-29; Turon announcements.py): one text and its files to
+ *  the groups chosen, listed as one card. Taken back everywhere, it has no groups left. */
+export interface Announcement extends CabinetItem {
+  kind: 'announcement'
+  groups: AnnouncementGroup[]
+  running: boolean
+  deleting: boolean
+  recall?: { known: boolean; chats: number; failed: number; unreachable: number } | null
+}
+
+/** A group it can go to. `people`: numbers standing for the accounts it would reach, one
+ *  number per person in every group; null = the pilgrim bot could not say. */
+export interface AnnouncementTarget {
+  trip_id: string
+  name: string
+  start_date: string | null
+  end_date: string | null
+  people: number[] | null
+}
+
+export interface AnnouncementFile { id: number; name: string; media_type: string }
+
+export const announcements = {
+  targets: async () =>
+    (await api.get<{ connected: boolean; groups: AnnouncementTarget[] }>('/api/announcements/groups')).data,
+  upload: async (file: Blob, name: string, onProgress: (share: number) => void) =>
+    (await api.post<AnnouncementFile>('/api/announcements/files', file, {
+      params: { name },
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      onUploadProgress: e => onProgress(e.total ? e.loaded / e.total : 0),
+    })).data,
+  send: async (body: { key: string; text: string; files: number[]; trip_ids: string[] }) =>
+    (await api.post<Announcement>('/api/announcements', body)).data,
+  get: async (id: number) => (await api.get<Announcement>(`/api/announcements/${id}`)).data,
+  retry: async (id: number) => (await api.post<Announcement>(`/api/announcements/${id}/retry`)).data,
+  remove: async (id: number) => (await api.post<Announcement>(`/api/announcements/${id}/delete`)).data,
+}
+
 /** The pilgrim bot's count of what it deleted. `known` false: it no longer remembered
  *  the post (restarted) — only the cabinet's list dropped it. `deleting`: a mass post,
  *  still being deleted. */
 export interface CabinetRecall { known: boolean; chats: number; deleted: number; failed: number; deleting: boolean }
 
 export const cabinet = {
-  sent: async () => (await api.get<{ connected: boolean; items: CabinetItem[] }>('/api/cabinet/sent')).data,
-  remove: async (kind: CabinetItem['kind'], id: number) =>
+  sent: async () =>
+    (await api.get<{ connected: boolean; items: (CabinetItem | Announcement)[] }>('/api/cabinet/sent')).data,
+  remove: async (kind: 'post' | 'broadcast', id: number) =>
     (await api.post<CabinetRecall>(`/api/cabinet/sent/${kind}/${id}/delete`)).data,
 }
 
