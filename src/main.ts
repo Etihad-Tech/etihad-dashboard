@@ -65,7 +65,7 @@ import {
    faLanguage,
    // Etihad Jamoasi
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
-   faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
+   faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic, faUnderline,
    faIdCard, faBoxesStacked,
    // Telegram guruhlar
    faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
@@ -84,7 +84,7 @@ library.add(
    faClock, faTriangleExclamation, faChevronRight, faMagnifyingGlass,
    faSliders, faChevronLeft, faChevronDown, faLanguage,
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
-   faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic,
+   faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic, faUnderline,
    faStar, faIdCard, faBoxesStacked,
    faPlay, faStop, faFileExcel, faLink, faArrowUpRightFromSquare,
 )

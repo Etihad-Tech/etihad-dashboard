@@ -9,8 +9,14 @@
               :class="length > TEXT_MAX ? 'text-rose-600 font-medium' : 'text-gray-400'">{{ length }} / {{ TEXT_MAX }}</span>
             <button type="button" class="icon-btn w-7 h-7" title="Qalin" @click="wrap('b')"><font-awesome-icon icon="bold" class="w-3 h-3" /></button>
             <button type="button" class="icon-btn w-7 h-7" title="Kursiv" @click="wrap('i')"><font-awesome-icon icon="italic" class="w-3 h-3" /></button>
+            <button type="button" class="icon-btn w-7 h-7" title="Tagi chizilgan" @click="wrap('u')"><font-awesome-icon icon="underline" class="w-3 h-3" /></button>
+            <button type="button" class="icon-btn w-7 h-7" title="Havola" :aria-expanded="!!link" @click="toggleLink"><font-awesome-icon icon="link" class="w-3 h-3" /></button>
           </div>
-          <textarea id="an-text" ref="textBox" v-model="text" rows="8" class="input resize-y"></textarea>
+          <form v-if="link" class="flex gap-2 mb-2" @submit.prevent="addLink">
+            <input ref="linkBox" v-model="link.url" class="input" inputmode="url" placeholder="https://" aria-label="Havola" />
+            <button type="submit" class="btn btn-secondary" :disabled="!linkAddress(link.url)">Qo'shish</button>
+          </form>
+          <textarea id="an-text" ref="textBox" v-model="text" rows="8" class="input resize-y" @paste="onPaste"></textarea>
         </div>
 
         <div class="space-y-2">
@@ -108,6 +114,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import BaseModal from '../../../components/BaseModal.vue'
 import { useConfirm } from '../../../composables/useConfirm'
 import { shrinkPhoto } from '../../../utils/photo'
+import { linkAddress, linkTag, richToTelegram } from '../../../utils/pasteTelegram'
 import { htmlText, telegramHtml } from '../../../utils/telegramMarks'
 import { announcements, errorText, type Announcement, type AnnouncementTarget } from '../api'
 import { fmtDate, groupTitle, parseDate, phaseNote } from '../format'
@@ -135,17 +142,46 @@ const textBox = ref<HTMLTextAreaElement | null>(null)
 const preview = computed(() => telegramHtml(text.value.trim()))
 const length = computed(() => htmlText(text.value.trim()).length)
 
-/** Bold / italic around the selected words, as in the post form. */
-function wrap(tag: 'b' | 'i') {
-  const el = textBox.value
-  if (!el) return
+/** Puts the text in place of the selection, as typing does: Ctrl+Z takes it back. */
+function insert(value: string) {
+  const el = textBox.value!
+  el.focus()
+  if (document.execCommand('insertText', false, value)) return
+  el.setRangeText(value, el.selectionStart, el.selectionEnd, 'end')
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+/** A tag around the selected words, which stay selected. */
+function surround(open: string, close: string, empty = '') {
+  const el = textBox.value!
   const { selectionStart: a, selectionEnd: b } = el
-  const v = text.value
-  text.value = `${v.slice(0, a)}<${tag}>${v.slice(a, b)}</${tag}>${v.slice(b)}`
-  nextTick(() => {
-    el.focus()
-    el.setSelectionRange(a + tag.length + 2, b + tag.length + 2)
-  })
+  const inner = el.value.slice(a, b) || empty
+  insert(open + inner + close)
+  el.setSelectionRange(a + open.length, a + open.length + inner.length)
+}
+const wrap = (tag: 'b' | 'i' | 'u') => surround(`<${tag}>`, `</${tag}>`)
+
+const link = ref<{ url: string } | null>(null)
+const linkBox = ref<HTMLInputElement | null>(null)
+function toggleLink() {
+  link.value = link.value ? null : { url: '' }
+  if (link.value) nextTick(() => linkBox.value?.focus())
+}
+function addLink() {
+  const address = linkAddress(link.value?.url || '')
+  if (!address) return
+  link.value = null
+  // The textarea keeps its selection while the address is typed.
+  surround(linkTag(address), '</a>', address)
+}
+
+/** Pasted from Telegram, Word or a page: the words keep their bold, italic and links. */
+function onPaste(e: ClipboardEvent) {
+  const data = e.clipboardData
+  const rich = data && richToTelegram(data.getData('text/html'), data.getData('text/plain'))
+  if (!rich) return
+  e.preventDefault()
+  insert(rich)
 }
 
 // ── files: uploaded as they are picked ────────────────────────────────────────────
@@ -294,7 +330,8 @@ async function send() {
   error.value = ''
   try {
     const item = await announcements.send({
-      key, text: text.value.trim(), files: files.map(f => f.id!), trip_ids: [...selected.value],
+      // «5 < 6» is not a tag, and Telegram would refuse the whole text's look for it.
+      key, text: text.value.trim().replace(/<(?![a-z/])/gi, '&lt;'), files: files.map(f => f.id!), trip_ids: [...selected.value],
     })
     text.value = ''
     while (files.length) drop(files[0])
