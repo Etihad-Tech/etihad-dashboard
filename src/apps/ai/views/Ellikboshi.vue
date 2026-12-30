@@ -74,7 +74,7 @@
                 <p class="text-sm font-medium text-gray-900 truncate">
                   {{ e.name || e.username }}<span v-if="e.name" class="ml-1.5 font-normal text-gray-400">{{ e.username }}</span>
                 </p>
-                <p v-if="e.info_text" class="text-xs text-gray-500 truncate">{{ e.info_text }}</p>
+                <p v-if="e.phone || e.info_text" class="text-xs text-gray-500 truncate">{{ [e.phone, e.info_text].filter(Boolean).join(' · ') }}</p>
               </div>
             </div>
             <button type="button" class="btn btn-sm shrink-0 self-start sm:self-auto"
@@ -165,6 +165,10 @@
         </div>
         <input ref="fileEl" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="onPhoto" />
       </div>
+      <div v-if="phoneOn">
+        <label class="label" for="ellikboshi-phone">Telefon</label>
+        <input id="ellikboshi-phone" v-model="form.phone" type="tel" maxlength="32" placeholder="+966 50 123 45 67" class="input" />
+      </div>
       <div>
         <label class="label">Ma'lumot</label>
         <textarea v-model="form.text" rows="9" class="input resize-y"></textarea>
@@ -190,10 +194,13 @@ import BaseModal from '../../../components/BaseModal.vue'
 import api from '../../../api'
 import { useConfirm } from '../../../composables/useConfirm'
 import { useToast } from '../../../composables/useToast'
+import { cardHtml, htmlText } from '../../../utils/telegramMarks'
 
 interface Ellik {
   id: number; username: string; name: string | null; is_active: boolean
   info_text: string; has_photo: boolean; info_updated_at: string | null
+  // The last line of his post (owner, 30.12.2026). Absent on an older API -> hidden.
+  phone?: string
 }
 // ellikboshi_username is the LEGACY single-leader field, kept as the fallback for a
 // group nobody has re-assigned; the two city columns are the assignment (owner,
@@ -416,7 +423,7 @@ const INFO_LIMIT = 1024
 // Telegram shows a group photo at 1280 px anyway.
 const MAX_SIDE = 1280
 
-const utf16Len = (s: string) => s.length
+const phoneOn = computed(() => pool.value.some(e => 'phone' in e))
 const hasInfo = (e: Ellik) => !!(e.info_text || e.has_photo)
 const filledCount = computed(() => pool.value.filter(hasInfo).length)
 
@@ -445,6 +452,7 @@ const editing = ref<Ellik | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const form = reactive({
   text: '',
+  phone: '',
   previewUrl: '' as string,
   newPhoto: null as { b64: string; blob: Blob } | null,
   removePhoto: false,
@@ -452,12 +460,18 @@ const form = reactive({
   saving: false,
   error: '',
 })
-const textLen = computed(() => utf16Len(form.text.trim()))
+// As the bot posts it: the marks are formatting there, the number is its last line.
+const textLen = computed(() => {
+  const text = htmlText(cardHtml(form.text.trim()))
+  const phone = form.phone.trim().replace(/\s+/g, ' ')
+  return [text, phone && `📞 ${phone}`].filter(Boolean).join('\n').length
+})
 const textOver = computed(() => textLen.value > INFO_LIMIT)
 
 function openInfo(e: Ellik) {
   editing.value = e
   form.text = e.info_text || ''
+  form.phone = e.phone || ''
   form.previewUrl = thumbs.value[e.id] || ''
   form.newPhoto = null
   form.removePhoto = false
@@ -530,6 +544,7 @@ async function saveInfo() {
   try {
     const { data } = await api.put(`/ellikboshilar/${e.id}/info`, {
       info_text: form.text.trim(),
+      ...(phoneOn.value ? { phone: form.phone.trim() } : {}),
       photo_b64: form.newPhoto?.b64 ?? null,
       photo_mime: form.newPhoto ? 'image/jpeg' : null,
       remove_photo: form.removePhoto,

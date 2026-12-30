@@ -33,7 +33,7 @@
                   <span v-if="s.name" class="text-gray-400 font-normal">· {{ s.name }}</span>
                 </p>
                 <p class="text-xs text-gray-500 truncate">
-                  {{ roleMeta(s.role).label }}<span v-if="s.phone"> · {{ s.phone }}</span><span v-if="s.work_hours"> · {{ s.work_hours }}</span><span v-if="s.telegram_id"> · ID {{ s.telegram_id }}</span>
+                  {{ roleMeta(s.role).label }}<span v-if="s.phone"> · {{ s.phone }}</span><span v-if="s.work_hours"> · {{ s.work_hours }}</span><span v-if="s.hotel"> · {{ s.hotel }}</span><span v-if="s.telegram_id"> · ID {{ s.telegram_id }}</span>
                 </p>
               </div>
               <ToggleSwitch :model-value="s.is_active" :title="s.is_active ? 'Faol' : 'Nofaol'" @update:model-value="toggleActive(s)" />
@@ -102,6 +102,11 @@
           <label class="label">Telegram ID</label>
           <input v-model.number="form.telegram_id" type="number" placeholder="123456789" class="input" />
         </div>
+        <div v-if="hotelOn">
+          <label class="label">Mehmonxona</label>
+          <input v-model="form.hotel" type="text" maxlength="64" list="staff-hotels" class="input" />
+          <datalist id="staff-hotels"><option v-for="h in hotels" :key="h" :value="h" /></datalist>
+        </div>
       </div>
       <p v-if="formError" class="error-text">{{ formError }}</p>
       <template #footer>
@@ -142,6 +147,9 @@ interface Staff {
   // Absent on an older API -> hidden.
   work_hours?: string | null
   has_photo?: boolean
+  // The hotel he stands at: the crew's announcement lists them hotel by hotel (Turon
+  // staff_cards.py, owner 30.12.2026). Absent on an older API -> hidden.
+  hotel?: string | null
   is_active: boolean
 }
 
@@ -214,10 +222,12 @@ const modalEditId = ref<number | null>(null)
 const formError = ref('')
 const form = ref<{
   username: string; name: string; role: string; location: string; telegram_id: number | null
-  phone: string; work_hours: string
-}>({ username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '', work_hours: '' })
+  phone: string; work_hours: string; hotel: string
+}>({ username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '', work_hours: '', hotel: '' })
 const phoneOn = computed(() => staff.value.length === 0 || staff.value.some(s => 'phone' in s))
 const photoOn = computed(() => staff.value.length === 0 || staff.value.some(s => 'has_photo' in s))
+const hotelOn = computed(() => staff.value.length === 0 || staff.value.some(s => 'hotel' in s))
+const hotels = computed(() => [...new Set(staff.value.map(s => s.hotel || '').filter(Boolean))].sort())
 
 const fileEl = ref<HTMLInputElement | null>(null)
 const photo = reactive({
@@ -266,7 +276,7 @@ function dropPhoto() {
 function openAdd() {
   modalEditId.value = null
   formError.value = ''
-  form.value = { username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '', work_hours: '' }
+  form.value = { username: '', name: '', role: 'ishchi_guruh', location: 'all', telegram_id: null, phone: '', work_hours: '', hotel: '' }
   resetPhoto()
   modalOpen.value = true
 }
@@ -276,7 +286,7 @@ function openEdit(s: Staff) {
   formError.value = ''
   form.value = {
     username: s.username, name: s.name || '', role: s.role, location: s.location,
-    telegram_id: s.telegram_id ?? null, phone: s.phone || '', work_hours: s.work_hours || '',
+    telegram_id: s.telegram_id ?? null, phone: s.phone || '', work_hours: s.work_hours || '', hotel: s.hotel || '',
   }
   resetPhoto(thumbs.value[s.id] || '')
   modalOpen.value = true
@@ -309,6 +319,7 @@ async function saveModal() {
       photo_mime: photo.newPhoto ? 'image/jpeg' : null,
       remove_photo: photo.remove,
     } : {}),
+    ...(hotelOn.value ? { hotel: form.value.hotel.trim() } : {}),
   }
   try {
     let saved: Staff
