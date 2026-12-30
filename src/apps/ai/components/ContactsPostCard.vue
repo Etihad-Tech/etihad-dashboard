@@ -44,7 +44,9 @@ import { teamApi as api } from '../../../api'
 import { telegramHtml } from '../../../utils/telegramMarks'
 
 interface Copies { templates: number; trips: number }
-interface State { message_text: string; copies: Copies; updated?: Copies }
+// from_cards: a number typed here differed from the worker's card, and the card's stands
+// (Turon staff_cards.py, owner 30.12.2026).
+interface State { message_text: string; copies: Copies; updated?: Copies; from_cards?: boolean }
 
 const available = ref(true)
 const text = ref('')
@@ -99,8 +101,9 @@ async function save() {
     show(data)
     const n = data.updated || { templates: 0, trips: 0 }
     message.value = `Saqlandi · ${n.templates} shablon, ${n.trips} guruh yangilandi`
+      + (data.from_cards ? " · raqamlar xodimlar kartasidan olindi" : '')
     messageType.value = 'success'
-    setTimeout(() => (message.value = ''), 5000)
+    setTimeout(() => (message.value = ''), data.from_cards ? 10000 : 5000)
   } catch (e: any) {
     const detail = e?.response?.data?.detail
     message.value = typeof detail === 'string' ? detail : 'Xatolik yuz berdi'
