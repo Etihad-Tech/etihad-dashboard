@@ -36,9 +36,10 @@ export function dayDate(startIso: string | null, day: number): Date | null {
 }
 
 export type TripPhase = 'upcoming' | 'ontrip' | 'over' | 'archived'
+type TripDates = Pick<Trip, 'is_active' | 'start_date' | 'end_date'>
 
 /** Where a trip stands today: not left yet, on its way, back home (still active), or archived. */
-export function tripPhase(trip: Trip, now = today()): TripPhase {
+export function tripPhase(trip: TripDates, now = today()): TripPhase {
   if (!trip.is_active) return 'archived'
   const start = parseDate(trip.start_date)
   const end = parseDate(trip.end_date)
@@ -48,7 +49,7 @@ export function tripPhase(trip: Trip, now = today()): TripPhase {
 }
 
 /** «8 kundan keyin», «Bugun», «Safarda · 3-kun», «Qaytgan». */
-export function phaseNote(trip: Trip, now = today()): string {
+export function phaseNote(trip: TripDates, now = today()): string {
   const start = parseDate(trip.start_date)
   switch (tripPhase(trip, now)) {
     case 'upcoming': {
@@ -173,6 +174,9 @@ export function mediaOf(type: string | null, count: number): { icon: string; lab
   const t = type || 'document'
   return { icon: MEDIA_ICON[t] || 'paperclip', label: MEDIA_LABEL[t] || 'Fayl', count }
 }
+
+/** «#281 SAJA 10 (07.01-16.01)» without the dates, where the row shows them already. */
+export const groupTitle = (name: string) => name.replace(/\s*\([^()]*\)\s*$/, '')
 
 /** A post's text in full, its lines kept: the HTML the bot sends, without its tags. */
 export function plainBlock(html: string): string {
