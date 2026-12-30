@@ -233,6 +233,7 @@ import { useAuthStore } from '../../../stores/auth'
 import { useHotelsStore } from '../../../stores/hotels'
 import { useToast } from '../../../composables/useToast'
 import { useConfirm } from '../../../composables/useConfirm'
+import { useIntroPost } from '../../../composables/useIntroPost'
 import { byGroupNumber } from '../../../utils/groupOrder'
 
 // Dashboard-managed hotel list (Mehmonxonalar page), filtered by city slot.
@@ -265,6 +266,9 @@ interface Grp {
   // only one.
   ellikboshi_makka: string
   ellikboshi_madina: string
+  // The single-leader field as the server has it, while the select above is being edited.
+  saved_leader: string
+  trip_over?: boolean
   hotel_makka: string
   hotel_madina: string
   hotel_jidda: string
@@ -307,6 +311,7 @@ interface BindForm {
 const authStore = useAuthStore()
 const toast = useToast()
 const { confirm } = useConfirm()
+const { askIntro } = useIntroPost()
 // The fully-silent switch is admin + main-nazoratchi only (the API enforces it);
 // this page is also served to the qa role, which must not even see the button.
 // «Admin» here means whoever may manage a group: the admin, and the office login
@@ -719,6 +724,8 @@ async function load() {
         ellikboshi_username: g.ellikboshi_username || '',
         ellikboshi_makka: g.ellikboshi_makka || '',
         ellikboshi_madina: g.ellikboshi_madina || '',
+        saved_leader: g.ellikboshi_username || '',
+        trip_over: g.trip_over,
         hotel_makka: g.hotel_makka || '',
         hotel_madina: g.hotel_madina || '',
         hotel_jidda: g.hotel_jidda || '',
@@ -737,6 +744,12 @@ async function load() {
 }
 
 async function save(g: Grp) {
+  const leader = g.ellikboshi_username
+  const changed = leader !== g.saved_leader
+  const intro = changed
+    ? await askIntro(g, leader, [g.ellikboshi_makka || g.saved_leader, g.ellikboshi_madina || g.saved_leader], leaderLabel(leader))
+    : {}
+  if (!intro) return
   savingId.value = g.id
   savedId.value = null
   errorId.value = null
@@ -745,12 +758,15 @@ async function save(g: Grp) {
       trip_start_date: g.trip_start_date || null,
       ...computeRanges(g),
       hotel_tier: g.hotel_tier ?? '',
-      ellikboshi_username: g.ellikboshi_username ?? '',
+      ellikboshi_username: leader,
+      ...intro,
       hotel_makka: g.hotel_makka ?? '',
       hotel_madina: g.hotel_madina ?? '',
       hotel_jidda: g.hotel_jidda ?? '',
       bot_topic_id: topicOrClear(g.bot_topic_id),
     })
+    // A changed box sets both cities (the server's rule), so the card says the same.
+    if (changed) g.saved_leader = g.ellikboshi_makka = g.ellikboshi_madina = leader
     savedId.value = g.id
     setTimeout(() => { if (savedId.value === g.id) savedId.value = null }, 2500)
   } catch (e: any) {

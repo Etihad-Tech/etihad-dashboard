@@ -11,6 +11,8 @@ export interface ConfirmOptions {
   cancelText?: string
   /** The icon beside the heading; a delete shows the bin. */
   icon?: string
+  /** Colour of the icon and the confirming button: red unless it is only a question. */
+  tone?: 'danger' | 'primary'
 }
 
 interface ConfirmState extends Required<ConfirmOptions> {
@@ -34,29 +36,37 @@ const state = reactive<ConfirmState>({
   confirmText: "O'chirish",
   cancelText: 'Bekor qilish',
   icon: 'trash',
+  tone: 'danger',
 })
 
-let resolver: ((value: boolean) => void) | null = null
+let resolver: ((value: boolean | null) => void) | null = null
 
 function confirm(opts: ConfirmOptions = {}): Promise<boolean> {
-  // If a prompt is somehow already open, treat it as cancelled before reopening.
-  resolver?.(false)
+  return choose(opts).then(v => v === true)
+}
+
+/** A question whose second button is an answer, not «cancel»: true / false for the two
+ *  buttons, null when the dialog was closed (Escape, a click beside it) unanswered. */
+function choose(opts: ConfirmOptions = {}): Promise<boolean | null> {
+  // If a prompt is somehow already open, treat it as closed before reopening.
+  resolver?.(null)
   state.title = opts.title ?? "O'chirish"
   state.message = opts.message ?? "Bu amalni ortga qaytarib bo'lmaydi"
   state.confirmText = opts.confirmText ?? "O'chirish"
   state.cancelText = opts.cancelText ?? 'Bekor qilish'
   state.icon = opts.icon ?? 'trash'
+  state.tone = opts.tone ?? 'danger'
   state.visible = true
-  return new Promise<boolean>(resolve => { resolver = resolve })
+  return new Promise<boolean | null>(resolve => { resolver = resolve })
 }
 
 export function useConfirm() {
-  return { confirm }
+  return { confirm, choose }
 }
 
 // --- internal wiring for the host component only ---
 export const confirmState = readonly(state)
-export function _settleConfirm(value: boolean) {
+export function _settleConfirm(value: boolean | null) {
   if (!state.visible) return
   state.visible = false
   const resolve = resolver
