@@ -193,6 +193,7 @@ import AppShell from '../../../components/AppShell.vue'
 import BaseModal from '../../../components/BaseModal.vue'
 import api from '../../../api'
 import { useConfirm } from '../../../composables/useConfirm'
+import { useIntroPost } from '../../../composables/useIntroPost'
 import { useToast } from '../../../composables/useToast'
 import { cardHtml, htmlText } from '../../../utils/telegramMarks'
 
@@ -211,6 +212,7 @@ interface Grp {
   ellikboshi_username: string | null
   ellikboshi_makka: string | null
   ellikboshi_madina: string | null
+  trip_over?: boolean
 }
 
 type City = 'makka' | 'madina'
@@ -361,6 +363,7 @@ async function addToPool() {
 }
 
 const { confirm } = useConfirm()
+const { askIntro } = useIntroPost()
 const toast = useToast()
 
 async function removeFromPool(e: Ellik) {
@@ -389,9 +392,14 @@ async function removeFromPool(e: Ellik) {
 // beside the leader select is gone: every group beyond the limit carries the
 // coefficient now (owner, 18.09.2026: «эти категории не нужны, убери их»).
 async function onAssign(g: Grp, city: City | 'both', event: Event) {
-  const username = (event.target as HTMLSelectElement).value
+  const select = event.target as HTMLSelectElement
+  const username = select.value
   const makka = city === 'madina' ? cityLeader(g, 'makka') : username
   const madina = city === 'makka' ? cityLeader(g, 'madina') : username
+  // Not saved = the select shows who is on the group, not who was picked.
+  const putBack = () => { select.value = city === 'both' ? leaderOf(g) : cityLeader(g, city) }
+  const intro = await askIntro(g, username, [cityLeader(g, 'makka'), cityLeader(g, 'madina')], poolLabel(username))
+  if (!intro) return putBack()
   savingId.value = g.id
   savedId.value = null
   try {
@@ -399,6 +407,7 @@ async function onAssign(g: Grp, city: City | 'both', event: Event) {
       ellikboshi_makka: makka,
       ellikboshi_madina: madina,
       ellikboshi_username: makka || madina,
+      ...intro,
     })
     const idx = groups.value.findIndex(x => x.id === g.id)
     if (idx !== -1) {
@@ -409,6 +418,7 @@ async function onAssign(g: Grp, city: City | 'both', event: Event) {
     savedId.value = g.id
     setTimeout(() => { if (savedId.value === g.id) savedId.value = null }, 2000)
   } catch {
+    putBack()
     toast.error('Saqlanmadi')
   } finally {
     savingId.value = null
