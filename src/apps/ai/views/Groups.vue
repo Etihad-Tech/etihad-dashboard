@@ -245,7 +245,7 @@ import { useAuthStore } from '../../../stores/auth'
 import { useHotelsStore } from '../../../stores/hotels'
 import { useToast } from '../../../composables/useToast'
 import { useConfirm } from '../../../composables/useConfirm'
-import { useIntroPost } from '../../../composables/useIntroPost'
+import { useAssignPosts } from '../../../composables/useAssignPosts'
 import { useGroupFilter } from '../../../composables/useGroupFilter'
 import { fmtDate, today, type TripPhase } from '../../team/format'
 import { byGroupNumber } from '../../../utils/groupOrder'
@@ -284,6 +284,7 @@ interface Grp {
   // The single-leader field as the server has it, while the select above is being edited.
   saved_leader: string
   trip_over?: boolean
+  staff_notice?: boolean
   hotel_makka: string
   hotel_madina: string
   hotel_jidda: string
@@ -332,7 +333,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 const toast = useToast()
 const { confirm } = useConfirm()
-const { askIntro } = useIntroPost()
+const { askPosts } = useAssignPosts()
 // The fully-silent switch is admin + main-nazoratchi only (the API enforces it);
 // this page is also served to the qa role, which must not even see the button.
 // «Admin» here means whoever may manage a group: the admin, and the office login
@@ -800,6 +801,7 @@ async function load() {
         ellikboshi_madina: g.ellikboshi_madina || '',
         saved_leader: g.ellikboshi_username || '',
         trip_over: g.trip_over,
+        staff_notice: g.staff_notice,
         hotel_makka: g.hotel_makka || '',
         hotel_madina: g.hotel_madina || '',
         hotel_jidda: g.hotel_jidda || '',
@@ -824,10 +826,9 @@ async function load() {
 async function save(g: Grp) {
   const leader = g.ellikboshi_username
   const changed = leader !== g.saved_leader
-  const intro = changed
-    ? await askIntro(g, leader, [g.ellikboshi_makka || g.saved_leader, g.ellikboshi_madina || g.saved_leader], leaderLabel(leader))
-    : {}
-  if (!intro) return
+  const now = [g.ellikboshi_makka || g.saved_leader, g.ellikboshi_madina || g.saved_leader]
+  const answers = changed ? await askPosts(g, leader, now, now, leaderLabel(leader)) : {}
+  if (!answers) return
   savingId.value = g.id
   savedId.value = null
   errorId.value = null
@@ -837,7 +838,7 @@ async function save(g: Grp) {
       ...computeRanges(g),
       hotel_tier: g.hotel_tier ?? '',
       ellikboshi_username: leader,
-      ...intro,
+      ...answers,
       hotel_makka: g.hotel_makka ?? '',
       hotel_madina: g.hotel_madina ?? '',
       hotel_jidda: g.hotel_jidda ?? '',

@@ -16,6 +16,14 @@
             <p v-if="s.message" class="text-sm text-gray-500 mt-1">{{ s.message }}</p>
           </div>
         </div>
+        <div v-if="s.checks.length" class="mt-4 space-y-1">
+          <label v-for="c in s.checks" :key="c.key"
+            class="flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm text-gray-700 cursor-pointer hover:bg-gray-50">
+            <input type="checkbox" class="checkbox mt-0.5 shrink-0" :checked="c.on"
+              @change="_setCheck(c.key, ($event.target as HTMLInputElement).checked)" />
+            {{ c.label }}
+          </label>
+        </div>
         <div class="flex justify-end gap-2 mt-5">
           <!-- Cancel is focused by default, so a reflexive Enter never confirms a delete. -->
           <button ref="cancelBtn" @click="cancel" class="btn btn-secondary">{{ s.cancelText }}</button>
@@ -28,7 +36,7 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { confirmState, _settleConfirm } from '../composables/useConfirm'
+import { confirmState, _setCheck, _settleConfirm } from '../composables/useConfirm'
 
 const s = confirmState
 const cancelBtn = ref<HTMLButtonElement | null>(null)
