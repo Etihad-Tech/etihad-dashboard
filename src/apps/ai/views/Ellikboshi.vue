@@ -75,7 +75,7 @@
             <div class="flex items-center gap-1">
               <button type="button" class="btn btn-sm sm:w-40" :class="hasInfo(e) ? 'btn-secondary' : 'btn-primary'" @click="openInfo(e)">
                 <font-awesome-icon :icon="hasInfo(e) ? 'pen' : 'plus'" class="w-3 h-3" />
-                {{ hasInfo(e) ? "Ma'lumotni tahrirlash" : "Ma'lumot qo'shish" }}
+                {{ hasInfo(e) ? 'Tahrirlash' : "Ma'lumot qo'shish" }}
               </button>
               <button type="button" class="icon-btn icon-btn-danger" title="O'chirish" :disabled="poolBusy" @click="removeFromPool(e)">
                 <font-awesome-icon icon="trash" class="w-3.5 h-3.5" /><span class="sr-only">O'chirish</span>
@@ -161,6 +161,17 @@
         </div>
         <input ref="fileEl" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="onPhoto" />
       </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="ellikboshi-name">Ism</label>
+          <input id="ellikboshi-name" v-model="form.name" type="text" maxlength="80" class="input" />
+        </div>
+        <div>
+          <label class="label" for="ellikboshi-username">Username</label>
+          <input id="ellikboshi-username" v-model="form.username" type="text" maxlength="80" placeholder="@username"
+            autocapitalize="none" autocomplete="off" spellcheck="false" class="input" />
+        </div>
+      </div>
       <div v-if="phoneOn">
         <label class="label" for="ellikboshi-phone">Telefon</label>
         <input id="ellikboshi-phone" v-model="form.phone" type="tel" maxlength="32" placeholder="+966 50 123 45 67" class="input" />
@@ -175,7 +186,7 @@
       <p v-if="form.error" class="error-text">{{ form.error }}</p>
       <template #footer>
         <button type="button" class="btn btn-ghost" @click="closeInfo">Bekor qilish</button>
-        <button type="button" class="btn btn-primary" :disabled="form.saving || form.reading || textOver" @click="saveInfo">
+        <button type="button" class="btn btn-primary" :disabled="form.saving || form.reading || textOver || !form.username.trim()" @click="saveInfo">
           Saqlash
         </button>
       </template>
@@ -493,6 +504,8 @@ onBeforeUnmount(() => Object.values(thumbs.value).forEach(u => URL.revokeObjectU
 const editing = ref<Ellik | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const form = reactive({
+  name: '',
+  username: '',
   text: '',
   phone: '',
   previewUrl: '' as string,
@@ -512,6 +525,8 @@ const textOver = computed(() => textLen.value > INFO_LIMIT)
 
 function openInfo(e: Ellik) {
   editing.value = e
+  form.name = e.name || ''
+  form.username = e.username
   form.text = e.info_text || ''
   form.phone = e.phone || ''
   form.previewUrl = thumbs.value[e.id] || ''
@@ -578,13 +593,27 @@ function dropPhoto() {
   form.removePhoto = true
 }
 
+/** He changed his @username in Telegram: the server has moved his groups to the new one. */
+function followUsername(old: string, username: string) {
+  for (const g of groups.value) {
+    for (const k of ['ellikboshi_username', 'ellikboshi_makka', 'ellikboshi_madina'] as const) {
+      if (g[k] && same(g[k]!, old)) g[k] = username
+    }
+  }
+}
+
+// One card, one save (owner, 31.12.2026: «сделай редактируемым, а не удалением сразу»): who
+// he is and what is told about him. Deleting him to correct a username lost his groups.
 async function saveInfo() {
   const e = editing.value
-  if (!e || textOver.value) return
+  if (!e || textOver.value || !form.username.trim()) return
+  const renamed = form.username.trim() !== e.username
   form.saving = true
   form.error = ''
   try {
     const { data } = await api.put(`/ellikboshilar/${e.id}/info`, {
+      ...(renamed ? { username: form.username.trim() } : {}),
+      name: form.name.trim(),
       info_text: form.text.trim(),
       ...(phoneOn.value ? { phone: form.phone.trim() } : {}),
       photo_b64: form.newPhoto?.b64 ?? null,
@@ -596,6 +625,16 @@ async function saveInfo() {
     if (form.newPhoto) setThumb(e.id, URL.createObjectURL(form.newPhoto.blob))
     else if (!data.has_photo) setThumb(e.id, null)
     dropPreview()
+    // An older API saves the rest of the card and leaves the @username as it was.
+    if (renamed && data.username === e.username) {
+      editing.value = data
+      form.newPhoto = null
+      form.removePhoto = false
+      form.previewUrl = thumbs.value[e.id] || ''
+      form.error = "Username o'zgarmadi"
+      return
+    }
+    if (renamed) followUsername(e.username, data.username)
     editing.value = null
     toast.success('Saqlandi')
   } catch (err: any) {
