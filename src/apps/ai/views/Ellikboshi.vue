@@ -201,10 +201,10 @@ import BaseModal from '../../../components/BaseModal.vue'
 import GroupFilter from '../../../components/GroupFilter.vue'
 import SearchInput from '../../../components/SearchInput.vue'
 import api from '../../../api'
+import { useAssignPosts } from '../../../composables/useAssignPosts'
 import { useConfirm } from '../../../composables/useConfirm'
 import { useGroupFilter } from '../../../composables/useGroupFilter'
 import { useListQuery } from '../../../composables/useListQuery'
-import { useIntroPost } from '../../../composables/useIntroPost'
 import { useToast } from '../../../composables/useToast'
 import { byGroupNumber } from '../../../utils/groupOrder'
 import { cardHtml, htmlText } from '../../../utils/telegramMarks'
@@ -226,6 +226,7 @@ interface Grp {
   ellikboshi_makka: string | null
   ellikboshi_madina: string | null
   trip_over?: boolean
+  staff_notice?: boolean
   trip_start_date?: string | null
 }
 
@@ -405,7 +406,7 @@ async function addToPool() {
 }
 
 const { confirm } = useConfirm()
-const { askIntro } = useIntroPost()
+const { askPosts } = useAssignPosts()
 const toast = useToast()
 
 async function removeFromPool(e: Ellik) {
@@ -440,8 +441,10 @@ async function onAssign(g: Grp, city: City | 'both', event: Event) {
   const madina = city === 'makka' ? cityLeader(g, 'madina') : username
   // Not saved = the select shows who is on the group, not who was picked.
   const putBack = () => { select.value = city === 'both' ? leaderOf(g) : cityLeader(g, city) }
-  const intro = await askIntro(g, username, [cityLeader(g, 'makka'), cityLeader(g, 'madina')], poolLabel(username))
-  if (!intro) return putBack()
+  const now = { makka: cityLeader(g, 'makka'), madina: cityLeader(g, 'madina') }
+  const answers = await askPosts(g, username, [now.makka, now.madina],
+    city === 'both' ? [now.makka, now.madina] : [now[city]], poolLabel(username))
+  if (!answers) return putBack()
   savingId.value = g.id
   savedId.value = null
   try {
@@ -449,7 +452,7 @@ async function onAssign(g: Grp, city: City | 'both', event: Event) {
       ellikboshi_makka: makka,
       ellikboshi_madina: madina,
       ellikboshi_username: makka || madina,
-      ...intro,
+      ...answers,
     })
     const idx = groups.value.findIndex(x => x.id === g.id)
     if (idx !== -1) {
