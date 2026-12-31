@@ -319,7 +319,7 @@
         <div class="card overflow-hidden">
           <div v-for="(d, di) in editing.days_list" :key="d.day"
             class="flex flex-col sm:flex-row gap-2 sm:gap-3 px-4 py-3 border-b border-gray-100 last:border-b-0 transition-colors duration-700"
-            :class="movedDay === d.day ? 'bg-amber-100/70' : d.city === 'jidda' ? 'bg-amber-50/30' : d.city === 'madina' ? 'bg-sky-50/30' : ''">
+            :class="movedDay === d.day ? 'bg-brand-100/70' : d.city === 'jidda' ? 'bg-sky-50/40' : d.city === 'madina' ? 'bg-emerald-50/40' : ''">
             <div class="sm:w-24 shrink-0 flex sm:flex-col sm:items-start items-center flex-wrap gap-x-2 gap-y-0.5 sm:pt-1">
               <span class="text-sm font-semibold text-gray-900 tabular-nums">{{ d.day }}-kun</span>
               <span class="text-[11px] text-gray-500">{{ weekdayName(d.weekday) }}</span>
@@ -361,7 +361,7 @@
                   <span class="row-start-1 col-start-3 sm:col-start-4 w-[5.25rem]"></span>
                 </div>
               </div>
-              <button @click="addItem(d, d.items.length - 1)" class="btn btn-ghost btn-sm h-7 -ml-1 text-gray-400 hover:text-amber-700">+ band</button>
+              <button @click="addItem(d, d.items.length - 1)" class="btn btn-ghost btn-sm h-7 -ml-1 text-gray-400 hover:text-brand-600">+ band</button>
             </div>
           </div>
         </div>
@@ -698,13 +698,13 @@ function cityName(c: string | null | undefined): string {
   return c === 'jidda' ? 'Jidda' : c === 'makka' ? 'Makka' : c === 'madina' ? 'Madina' : ''
 }
 function cityBand(c: string | null | undefined): string {
-  if (c === 'jidda') return 'bg-amber-50 text-amber-700'
-  if (c === 'madina') return 'bg-sky-50 text-sky-700'
-  if (c === 'makka') return 'bg-emerald-50 text-emerald-700'
+  if (c === 'jidda') return 'bg-sky-50 text-sky-700'
+  if (c === 'madina') return 'bg-emerald-50 text-emerald-700'
+  if (c === 'makka') return 'bg-gold-100 text-gold-700'
   return 'bg-gray-50 text-gray-400'
 }
 function cityDot(c: string | null | undefined): string {
-  return c === 'jidda' ? 'bg-amber-400' : c === 'madina' ? 'bg-sky-400' : c === 'makka' ? 'bg-emerald-400' : 'bg-gray-200'
+  return c === 'jidda' ? 'bg-sky-400' : c === 'madina' ? 'bg-emerald-500' : c === 'makka' ? 'bg-gold-500' : 'bg-gray-200'
 }
 function weekdayName(w: number | null | undefined): string {
   return w === null || w === undefined ? '' : WEEKDAYS[w]

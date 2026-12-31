@@ -30,7 +30,7 @@
                 <span class="block text-sm text-gray-800 truncate">{{ f.name }}</span>
                 <span v-if="f.error" class="block text-xs text-rose-600">{{ f.error }}</span>
                 <span v-else-if="!f.id" class="mt-1 block h-1 rounded-full bg-gray-100 overflow-hidden">
-                  <span class="block h-full rounded-full bg-amber-500" :style="{ width: Math.round(f.share * 100) + '%' }"></span>
+                  <span class="block h-full rounded-full bg-brand-600" :style="{ width: Math.round(f.share * 100) + '%' }"></span>
                 </span>
               </span>
               <button type="button" class="icon-btn icon-btn-danger" :title="`${f.name}: olib tashlash`" @click="drop(f)">
@@ -66,7 +66,7 @@
       <div class="min-w-0">
         <div class="flex items-end gap-3 min-h-7 mb-1">
           <p class="label mb-0 mr-auto">Kimga</p>
-          <button v-if="selected.size" type="button" class="text-xs font-medium text-amber-700 hover:text-amber-800" @click="selected = new Set()">
+          <button v-if="selected.size" type="button" class="link text-xs" @click="selected = new Set()">
             Tozalash
           </button>
         </div>

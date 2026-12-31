@@ -48,7 +48,7 @@
               <span class="text-xs text-gray-500 tabular-nums">{{ it.groups.length }} ta guruh</span>
             </template>
             <template v-else>
-              <RouterLink :to="`/team/trips/${it.trip_id}`" class="text-sm font-semibold text-gray-900 hover:text-amber-700 transition-colors">
+              <RouterLink :to="`/team/trips/${it.trip_id}`" class="text-sm font-semibold text-gray-900 hover:text-brand-600 transition-colors">
                 {{ it.trip_name || it.trip_id }}
               </RouterLink>
               <span class="text-xs text-gray-500 tabular-nums">{{ it.day_number }}-kun</span>
@@ -60,7 +60,7 @@
           <p class="mt-1.5 text-sm text-gray-800 break-words whitespace-pre-line" :class="{ 'line-clamp-3': !expanded.has(keyOf(it)) }">
             {{ plainBlock(it.text) || '—' }}
           </p>
-          <button v-if="isLong(it)" type="button" class="mt-0.5 text-xs font-medium text-amber-700 hover:text-amber-800" @click="toggle(it)">
+          <button v-if="isLong(it)" type="button" class="link mt-0.5 text-xs" @click="toggle(it)">
             {{ expanded.has(keyOf(it)) ? "Yig'ish" : "To'liq ko'rish" }}
           </button>
 

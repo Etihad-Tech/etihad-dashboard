@@ -26,7 +26,11 @@
             <flat-pickr v-model="filters.date_to" :config="dateToConfig" placeholder="Gacha"
                class="input w-32" />
 
-            <select v-model="pageSizeStr" class="input w-auto sm:ml-auto">
+            <button v-if="filtered" type="button" class="btn btn-ghost" @click="clearFilters">
+               <font-awesome-icon icon="xmark" class="w-3.5 h-3.5" />Tozalash
+            </button>
+
+            <select v-model="pageSizeStr" class="input w-auto sm:ml-auto" aria-label="Sahifada">
                <option value="25">25 ta</option>
                <option value="50">50 ta</option>
                <option value="100">100 ta</option>
@@ -34,8 +38,8 @@
          </div>
 
          <div class="card overflow-x-auto">
-            <table class="table min-w-[640px]">
-               <thead>
+            <table class="table md:min-w-[640px]">
+               <thead class="hidden md:table-header-group">
                   <tr>
                      <th>Foydalanuvchi</th>
                      <th>Guruh</th>
@@ -47,18 +51,26 @@
                </thead>
                <tbody>
                   <tr v-for="msg in messagesStore.items" :key="msg.id" class="cursor-pointer" @click="openPreview(msg.id)">
-                     <td class="font-medium text-gray-900 whitespace-nowrap">
-                        {{ msg.user.first_name || msg.user.username || 'Unknown' }}
+                     <!-- A phone: the whole message in one cell, nothing to scroll sideways for. -->
+                     <td class="md:hidden w-full max-w-0 space-y-1">
+                        <div class="flex items-center gap-2">
+                           <span class="font-medium text-gray-900 truncate">{{ nameOf(msg) }}</span>
+                           <span class="chip ml-auto shrink-0" :class="categoryClass(msg.category)">{{ categoryLabel(msg.category) }}</span>
+                        </div>
+                        <p class="text-gray-700 line-clamp-2 break-words">{{ msg.text }}</p>
+                        <p class="text-xs text-gray-500 truncate">{{ msg.group?.title || 'Shaxsiy chat' }}</p>
+                        <p class="text-xs text-gray-500 tabular-nums">{{ formatDate(msg.created_at) }}</p>
                      </td>
-                     <td class="text-gray-500 max-w-[12rem] truncate">{{ msg.group?.title || 'Shaxsiy chat' }}</td>
-                     <td class="max-w-xs truncate text-gray-600">{{ msg.text }}</td>
-                     <td>
+                     <td class="hidden md:table-cell font-medium text-gray-900 whitespace-nowrap">{{ nameOf(msg) }}</td>
+                     <td class="hidden md:table-cell text-gray-500 max-w-[12rem] truncate">{{ msg.group?.title || 'Shaxsiy chat' }}</td>
+                     <td class="hidden md:table-cell max-w-xs truncate text-gray-600">{{ msg.text }}</td>
+                     <td class="hidden md:table-cell">
                         <span class="chip" :class="categoryClass(msg.category)">
                            {{ categoryLabel(msg.category) }}
                         </span>
                      </td>
-                     <td class="text-gray-400 whitespace-nowrap">{{ formatDate(msg.created_at) }}</td>
-                     <td class="text-right">
+                     <td class="hidden md:table-cell text-gray-400 whitespace-nowrap">{{ formatDate(msg.created_at) }}</td>
+                     <td class="hidden md:table-cell text-right">
                         <button class="icon-btn" title="Ko'rish" @click.stop="openPreview(msg.id)">
                            <font-awesome-icon icon="eye" class="w-3.5 h-3.5" />
                         </button>
@@ -98,7 +110,7 @@ import FlatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
 import AppShell from '../../../components/AppShell.vue'
 import ChatPreview from '../components/ChatPreview.vue'
-import { useMessagesStore } from '../stores/messages'
+import { useMessagesStore, type MessageItem } from '../stores/messages'
 
 const route = useRoute()
 const router = useRouter()
@@ -113,6 +125,11 @@ const filters = reactive({
    date_from: (q.date_from as string) || '',
    date_to: (q.date_to as string) || '',
 })
+
+const filtered = computed(() => Object.values(filters).some(Boolean))
+function clearFilters() {
+   Object.assign(filters, { category: '', group: '', date_from: '', date_to: '' })
+}
 
 const pageSize = computed(() => Number(pageSizeStr.value))
 const totalPages = computed(() => Math.max(1, Math.ceil(messagesStore.total / pageSize.value)))
@@ -145,6 +162,8 @@ function openPreview(id: number) {
 function goToPage(p: number) {
    page.value = Math.max(1, Math.min(p, totalPages.value))
 }
+
+const nameOf = (m: MessageItem) => m.user.first_name || m.user.username || 'Unknown'
 
 function categoryLabel(cat: string | null): string {
    const labels: Record<string, string> = {

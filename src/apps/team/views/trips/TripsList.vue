@@ -2,11 +2,8 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <h1 class="page-title">Safarlar</h1>
-        <div class="relative w-full sm:w-64 order-last sm:order-none">
-          <font-awesome-icon icon="magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
-          <input v-model="search" type="search" class="input pl-9" placeholder="Nomi yoki ID" />
-        </div>
+        <h1 class="page-title">Safar postlari</h1>
+        <SearchInput v-model="search" placeholder="Nomi yoki ID" class="order-last sm:order-none" />
         <button class="btn btn-primary" @click="formOpen = true">
           <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />Yangi safar
         </button>
@@ -36,7 +33,7 @@
             <tr>
               <th class="w-10 !pr-0"><TickBox :state="sel.groupState(shownIds)" label="Hammasini tanlash" @tick="sel.toggleGroup(shownIds)" /></th>
               <th>Safar</th>
-              <th>Uchish</th>
+              <th class="hidden sm:table-cell">Uchish</th>
               <th class="hidden sm:table-cell">Qaytish</th>
               <th class="text-right hidden sm:table-cell">Ishtirokchi</th>
               <th class="text-right hidden sm:table-cell">Postlar</th>
@@ -44,14 +41,18 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="t in shown" :key="t.trip_id" class="cursor-pointer" :class="{ '!bg-amber-50/70': sel.has(t.trip_id) }"
+            <tr v-for="t in shown" :key="t.trip_id" class="cursor-pointer" :class="{ '!bg-brand-50': sel.has(t.trip_id) }"
               @click="router.push(`/team/trips/${t.trip_id}`)">
               <td class="!pr-0"><TickBox :state="sel.has(t.trip_id) ? 'all' : 'none'" label="Tanlash" @tick="sel.toggle(t.trip_id, $event)" /></td>
-              <td class="max-w-72">
+              <td class="w-full max-w-0 sm:w-auto sm:max-w-72">
                 <p class="font-medium text-gray-900 truncate">{{ t.name }}</p>
                 <p class="text-xs text-gray-400 font-mono">{{ t.trip_id }}<span v-if="!t.group_chat_id" class="sm:hidden font-sans text-rose-600"> · guruh yo'q</span></p>
+                <!-- A phone has room for one column: the date, the phase and the posts go under the name. -->
+                <p class="sm:hidden text-xs text-gray-500 tabular-nums">
+                  {{ fmtDate(parseDate(t.start_date), true) }} · <span :class="phaseClass(t)">{{ phaseNote(t) }}</span> · {{ counts[t.trip_id]?.posts ?? 0 }} post
+                </p>
               </td>
-              <td class="whitespace-nowrap">
+              <td class="whitespace-nowrap hidden sm:table-cell">
                 <p class="text-gray-900 tabular-nums">{{ fmtDate(parseDate(t.start_date), true) }}</p>
                 <p class="text-xs" :class="phaseClass(t)">{{ phaseNote(t) }}</p>
               </td>
@@ -97,6 +98,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppShell from '../../../../components/AppShell.vue'
+import SearchInput from '../../../../components/SearchInput.vue'
 import { useConfirm } from '../../../../composables/useConfirm'
 import { useToast } from '../../../../composables/useToast'
 import { errorText, trips as tripsApi, type Trip, type TripCounts } from '../../api'

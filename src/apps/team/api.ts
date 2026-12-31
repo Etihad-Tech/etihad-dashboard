@@ -1,6 +1,6 @@
 import { teamApi as api } from '../../api'
 
-// Everything «Etihad Jamoasi» asks of the Turon bot's API, in one place. The screens
+// Everything the «E'lonlar» section asks of the Turon bot's API, in one place. The screens
 // keep their own state; these only talk to the server and return its rows.
 
 export interface Trip {

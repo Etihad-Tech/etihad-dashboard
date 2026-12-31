@@ -43,7 +43,7 @@
       <div v-else class="grid gap-4 xl:grid-cols-2">
         <div v-for="s in schedules" :key="s.id" class="card p-4 sm:p-5 space-y-4">
           <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
               <font-awesome-icon icon="plane" class="w-4 h-4" />
             </div>
             <div class="min-w-0 flex-1">

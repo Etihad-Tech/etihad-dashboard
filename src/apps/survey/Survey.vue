@@ -1,10 +1,13 @@
 <template>
    <div class="sn-app">
-      <!-- ETIHAD green/gold — deliberately NOT the dashboard chrome: the owner wants
-           this to read as its own tool, for its own login. -->
+      <!-- The brand's green and gold, but deliberately NOT the dashboard chrome: the owner
+           wants this to read as its own tool, for its own login. -->
       <header class="sn-top">
          <div class="sn-brand">
-            <span class="sn-brand-mark">ETIHAD</span>
+            <picture>
+               <source media="(max-width: 560px)" srcset="/brand/symbol-gold.svg" />
+               <img src="/brand/logo-h-gold.svg" alt="E’TIQOD" class="sn-brand-mark" />
+            </picture>
             <span class="sn-brand-name">Sifat nazorati</span>
          </div>
          <div class="sn-topright">
@@ -15,7 +18,12 @@
             <button type="button" class="sn-topbtn" title="Excel" @click="openReport">
                <Icon name="download" :size="14" /><span class="sn-topbtn-xs">Excel</span>
             </button>
-            <button type="button" class="sn-topbtn" @click="logout">Chiqish</button>
+            <!-- The admin comes here from the dashboard's menu and goes back to it; the
+                 survey login has no other screen, so for it there is only the way out. -->
+            <router-link v-if="auth.role !== 'sifat_nazorati'" to="/" class="sn-topbtn" title="Boshqaruv paneli">
+               <Icon name="back" :size="14" /><span class="sn-topbtn-label">Boshqaruv paneli</span>
+            </router-link>
+            <button v-else type="button" class="sn-topbtn" @click="logout">Chiqish</button>
          </div>
       </header>
 
@@ -660,7 +668,7 @@
       </div>
 
       <!-- ─────────── GROUP POLLS' ANSWERS (owner, 2026-12-04) ───────────
-           Etihad Jamoasi's «Javoblar» window, here for every group at once: newest
+           the trip page's «Javoblar» window, here for every group at once: newest
            first, under each group, the counts at a glance; one click shows the bars and
            who chose what. Read from Turon through the bot's API (/survey/polls). -->
       <div v-if="pollsOpen" class="sn-modal" @click.self="closePolls">
@@ -2573,21 +2581,21 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* ── tokens ── ETIHAD green and gold, on a warm paper ground. Colour that MEANS
+/* ── tokens ── E’TIQOD green and gold on Warm Ivory; on white, gold is the darker Bronze. Colour that MEANS
    something is the answer band (red / amber / green) and nothing else. */
 .sn-app {
-   --bg: #f3f1eb;
+   --bg: #f6f2e8;
    --card: #ffffff;
    --line: #e5e0d4;
    --line-soft: #eeeae0;
-   --ink: #16241e;
+   --ink: #18201c;
    --ink-2: #47524c;
-   --muted: #7a7567;
-   --brand: #0f3d2e;
-   --brand-2: #17573f;
-   --brand-tint: #eaf2ee;
-   --gold: #c9a14a;
-   --gold-tint: #f7efdc;
+   --muted: #6a6e66;
+   --brand: #244539;
+   --brand-2: #31594c;
+   --brand-tint: #eff4f1;
+   --gold: #8a6c3c;
+   --gold-tint: #f4ebd6;
    --bad: #c2362a;
    --bad-tint: #fcebe8;
    --mid: #c47a0c;
@@ -2606,9 +2614,10 @@ onUnmounted(() => {
 /* ── top bar ── */
 .sn-top { position: sticky; top: 0; z-index: 20; height: 56px; padding: 0 20px; background: var(--brand);
    color: #fff; display: flex; align-items: center; gap: 16px; }
-.sn-brand { display: flex; align-items: baseline; gap: 10px; }
-.sn-brand-mark { font-size: 12px; font-weight: 800; letter-spacing: .18em; color: var(--gold); }
-.sn-brand-name { font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+.sn-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.sn-brand picture { flex-shrink: 0; }
+.sn-brand-mark { display: block; width: auto; height: 38px; }
+.sn-brand-name { font-size: 18px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
 .sn-topright { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .sn-topstat { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: rgba(255, 255, 255, .85);
    background: rgba(255, 255, 255, .08); padding: 5px 10px; border-radius: 999px; }
@@ -2617,7 +2626,7 @@ onUnmounted(() => {
 .sn-topbtn:hover { background: rgba(255, 255, 255, .1); }
 
 /* ── layout ── */
-.sn-body { display: grid; grid-template-columns: 320px minmax(0, 1fr) 290px; gap: 16px; padding: 16px 20px 24px;
+.sn-body { display: grid; grid-template-columns: 360px minmax(0, 1fr) 290px; gap: 16px; padding: 16px 20px 24px;
    align-items: start; max-width: 1640px; margin: 0 auto; }
 .sn-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); }
 .sn-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -2628,7 +2637,7 @@ onUnmounted(() => {
 .sn-side { position: sticky; top: 72px; max-height: calc(100vh - 88px); display: flex; flex-direction: column;
    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow);
    overflow: hidden; }
-.sn-search { display: flex; align-items: center; gap: 8px; margin: 12px 12px 4px; padding: 0 10px; height: 38px;
+.sn-search { flex-shrink: 0; display: flex; align-items: center; gap: 8px; margin: 12px 12px 4px; padding: 0 10px; height: 38px;
    border: 1px solid var(--line); border-radius: var(--r-ctl); background: #faf9f6; color: var(--muted); }
 .sn-search:focus-within { border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px var(--brand-tint); }
 .sn-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); }
@@ -2699,7 +2708,7 @@ onUnmounted(() => {
 .sn-prow-main:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .sn-prow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sn-prow-text b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sn-prow-text small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sn-prow-text small { font-size: 12px; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sn-prow.saved .sn-prow-text b { color: var(--ink-2); }
 .sn-warn-text { color: #a25a0a !important; }
 .sn-pstatus { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -2792,7 +2801,7 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 .sn-fact dd { margin: 0; font-size: 13.5px; font-weight: 550; overflow-wrap: anywhere; }
 .sn-fact dd small { font-weight: 500; color: var(--muted); font-size: 11.5px; }
 .sn-fact-wide dd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.sn-fact-wide .sn-select { width: auto; min-width: 0; max-width: 100%; flex: 0 1 460px; padding: 6px 10px; }
+.sn-fact-wide .sn-select { width: auto; min-width: 0; max-width: 100%; flex: 0 1 540px; padding: 6px 10px; }
 
 .sn-banner { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 10px 12px; border-radius: 12px; }
 .sn-banner-warn { background: var(--mid-tint); color: #7a4b07; }
@@ -2821,7 +2830,7 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 /* question cards */
 .sn-qcard { padding: 14px 18px 16px; }
 .sn-qhead { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.sn-qnum { width: 24px; height: 24px; border-radius: 7px; background: var(--gold-tint); color: #8d6a1c; font-size: 12px; font-weight: 800;
+.sn-qnum { width: 24px; height: 24px; border-radius: 7px; background: var(--gold-tint); color: #7a5e32; font-size: 12px; font-weight: 800;
    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .sn-qtitle { font-size: 15px; font-weight: 700; margin: 0; flex: 1; min-width: 0; }
 .sn-tag { font-size: 11px; font-weight: 600; color: var(--muted); background: #f4f2ec; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
@@ -3055,6 +3064,8 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 }
 @media (max-width: 560px) {
    .sn-top { padding: 0 12px; }
+   .sn-brand { gap: 10px; }
+   .sn-brand-mark { height: 32px; }
    .sn-topstat { display: none; }
    .sn-topbtn-label { display: none; }
    .sn-person { padding: 14px; }
@@ -3074,5 +3085,7 @@ textarea.sn-input { resize: vertical; min-height: 44px; }
 @media (max-width: 420px) {
    .sn-topright { gap: 6px; }
    .sn-topbtn-xs { display: none; }
+   .sn-pstatus { white-space: normal; text-align: right; }
+   .sn-prow-text { min-width: 7rem; }
 }
 </style>

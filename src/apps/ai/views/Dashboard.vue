@@ -54,8 +54,8 @@
             <div class="card p-5">
                <h3 class="section-title mb-3">Guruhlar</h3>
                <div class="divide-y divide-gray-100">
-                  <div v-for="(count, name, idx) in stats.data.groups" :key="name" class="flex items-center gap-3 py-2">
-                     <span class="w-6 text-xs font-semibold text-gray-400 tabular-nums">{{ (idx as number) + 1 }}</span>
+                  <div v-for="([name, count], idx) in topGroups" :key="name" class="flex items-center gap-3 py-2">
+                     <span class="w-6 text-xs font-semibold text-gray-400 tabular-nums">{{ idx + 1 }}</span>
                      <p class="flex-1 min-w-0 text-sm font-medium text-gray-900 truncate">{{ name }}</p>
                      <span class="text-sm font-semibold text-gray-900 tabular-nums">{{ count }}</span>
                   </div>
@@ -104,7 +104,7 @@ const statCards = computed(() => {
    const d = stats.data
    if (!d) return []
    return [
-      { label: 'Jami murojaatlar', value: d.total, color: '#6366f1', data: timelineData.value },
+      { label: 'Jami murojaatlar', value: d.total, color: '#31594c', data: timelineData.value },
       { label: "So'rovlar", value: d.categories?.sorov || 0, color: '#3b82f6', data: categoryData('sorov') },
       { label: 'Muammolar', value: d.categories?.muammo || 0, color: '#f59e0b', data: categoryData('muammo') },
       { label: "E'tirozlar", value: d.categories?.etiroz || 0, color: '#ef4444', data: categoryData('etiroz') },
@@ -171,6 +171,9 @@ function ensureData(counts: number[]): number[] {
    return counts.length === 1 ? [counts[0], counts[0]] : [0, 0]
 }
 
+// The busiest group first: the number beside it is its place.
+const topGroups = computed(() => Object.entries(stats.data?.groups ?? {}).sort((a, b) => b[1] - a[1]))
+
 const timelineData = computed(() => {
    const timeline = stats.data?.timeline || []
    return ensureData(timeline.map(t => t.count))
@@ -194,7 +197,7 @@ const chartData = computed(() => {
          {
             label: 'Murojaatlar',
             data: timeline.map((t) => t.count),
-            backgroundColor: 'rgba(217, 170, 56, 0.85)',
+            backgroundColor: '#31594c',
             borderRadius: 4,
             borderSkipped: false,
             barPercentage: 0.6,
@@ -210,12 +213,12 @@ const chartOptions = {
    scales: {
       x: {
          grid: { display: false },
-         ticks: { color: '#9ca3af', font: { size: 11 } },
+         ticks: { color: '#5c615a', font: { size: 11 } },
          border: { display: false },
       },
       y: {
          grid: { color: 'rgba(0,0,0,0.04)' },
-         ticks: { color: '#9ca3af', font: { size: 11 }, stepSize: 1 },
+         ticks: { color: '#5c615a', font: { size: 11 }, stepSize: 1 },
          border: { display: false },
          beginAtZero: true,
       },

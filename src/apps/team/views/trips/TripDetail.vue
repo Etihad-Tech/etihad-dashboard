@@ -2,9 +2,9 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <router-link to="/team/trips" class="icon-btn" title="Safarlar">
+        <router-link to="/team/trips" class="icon-btn" title="Safar postlari">
           <font-awesome-icon icon="arrow-left" class="w-4 h-4" />
-          <span class="sr-only">Safarlar</span>
+          <span class="sr-only">Safar postlari</span>
         </router-link>
         <div class="min-w-0 mr-auto">
           <h1 class="text-xl font-semibold tracking-tight text-gray-900 truncate">{{ trip?.name || 'Safar' }}</h1>
@@ -61,10 +61,7 @@
 
         <div v-if="tab === 'people'" class="space-y-3">
           <div class="flex flex-wrap items-center gap-2">
-            <div class="relative w-full sm:w-72">
-              <font-awesome-icon icon="magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
-              <input v-model="peopleSearch" type="search" class="input pl-9" placeholder="Ism, telefon yoki username" />
-            </div>
+            <SearchInput v-model="peopleSearch" placeholder="Ism, telefon yoki username" class="sm:w-72" />
             <button class="btn btn-secondary ml-auto" :disabled="exporting === 'users'" @click="exportTo('users')">
               <font-awesome-icon icon="file-export" class="w-3.5 h-3.5" />{{ exporting === 'users' ? 'Eksport…' : "Sheets'ga" }}
             </button>
@@ -128,6 +125,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '../../../../components/AppShell.vue'
+import SearchInput from '../../../../components/SearchInput.vue'
 import ToggleSwitch from '../../../../components/ToggleSwitch.vue'
 import { useConfirm } from '../../../../composables/useConfirm'
 import { useToast } from '../../../../composables/useToast'

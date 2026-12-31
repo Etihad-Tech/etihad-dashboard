@@ -18,7 +18,7 @@
       <div v-else class="space-y-4">
         <div v-for="d in days" :key="d.majlis_date" class="card p-4 sm:p-5 space-y-4">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
               <font-awesome-icon icon="users" class="w-4 h-4" />
             </div>
             <div class="min-w-0 mr-auto">
@@ -64,7 +64,7 @@
                 </span>
               </div>
               <div class="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                <div class="h-full rounded-full" :class="s.people > s.seats ? 'bg-rose-500' : 'bg-sky-500'"
+                <div class="h-full rounded-full" :class="s.people > s.seats ? 'bg-rose-500' : 'bg-brand-600'"
                   :style="{ width: Math.min(100, Math.round(s.people * 100 / Math.max(1, s.seats))) + '%' }"></div>
               </div>
 

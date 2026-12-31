@@ -141,7 +141,7 @@ const hasMap = computed(() => sectionsOn.value && tpl.value?.madina_start_day !=
 const dayMap = computed(() => mapOf(tpl.value))
 const byDayCount = computed(() => rows.value.filter(p => !p.section).length)
 const MAP_CITIES = [{ key: 'madina', label: 'Madina' }, { key: 'makka', label: 'Makka' }] as const
-const DOT: Record<string, string> = { oldin: 'bg-sky-500', madina: 'bg-emerald-500', makka: 'bg-amber-500', qaytish: 'bg-violet-500' }
+const DOT: Record<string, string> = { oldin: 'bg-sky-500', madina: 'bg-emerald-500', makka: 'bg-gold-500', qaytish: 'bg-violet-500' }
 
 // «Bo'limlarga ajratish»: what goes where is shown first (a dry run), then applied.
 const split = reactive({ open: false, busy: false, result: null as SectionSplit | null })

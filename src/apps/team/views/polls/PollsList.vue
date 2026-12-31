@@ -2,7 +2,7 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <h1 class="page-title">So'rovnoma savollari</h1>
+        <h1 class="page-title">So'rovnomalar</h1>
         <button class="btn btn-primary" @click="openForm(null)">
           <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />Savol
         </button>

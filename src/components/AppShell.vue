@@ -1,58 +1,93 @@
 <template>
-  <div class="min-h-screen bg-gray-50 text-gray-900">
+  <div class="min-h-screen bg-canvas text-gray-900">
     <Transition name="fade">
-      <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-gray-900/30 lg:hidden" @click="sidebarOpen = false"></div>
+      <div v-if="sidebarOpen" class="fixed inset-0 z-40 bg-brand-950/50 lg:hidden" @click="sidebarOpen = false"></div>
     </Transition>
 
     <aside
-      class="fixed inset-y-0 left-0 z-50 w-60 bg-white border-r border-gray-200/80 flex flex-col transition-transform duration-200"
+      class="on-forest fixed inset-y-0 left-0 z-50 w-60 bg-brand-800 text-ivory flex flex-col transition-transform duration-200"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
     >
-      <div class="h-14 px-4 flex items-center gap-2.5 shrink-0">
-        <img src="/logo.svg" alt="" class="w-7 h-7 rounded-full border border-amber-300/60 p-0.5" />
-        <span class="text-[15px] font-semibold tracking-tight">Etihad</span>
+      <div class="h-[4.5rem] px-5 flex items-center shrink-0">
+        <img src="/brand/logo-h-gold.svg" alt="E’TIQOD" width="160" height="44" class="w-40 h-auto" />
       </div>
 
-      <nav class="flex-1 overflow-y-auto px-2.5 pb-4">
-        <template v-for="group in visibleGroups" :key="group.title">
+      <div v-if="foldable" class="px-3 pb-2 shrink-0">
+        <div class="relative">
+          <font-awesome-icon icon="magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ivory/60 pointer-events-none" />
+          <input
+            ref="searchEl"
+            v-model="query"
+            type="search"
+            placeholder="Bo'limni topish"
+            aria-label="Bo'limni topish"
+            class="w-full h-9 rounded-xl bg-white/[0.08] pl-9 pr-3 text-sm text-ivory placeholder:text-ivory/75 transition-colors hover:bg-white/[0.12] focus:outline-none focus:bg-white/[0.14] focus:ring-2 focus:ring-gold-300/70"
+            @keydown.enter="openFirst"
+            @keydown.esc="query = ''"
+          />
+        </div>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Menyu">
+        <template v-if="query.trim()">
+          <router-link
+            v-for="(h, i) in hits"
+            :key="h.item.to"
+            :to="h.item.to"
+            class="nav-link h-auto min-h-9 py-1.5"
+            :class="{ 'nav-link-on': i === 0 }"
+            @click="leaveSearch"
+          >
+            <font-awesome-icon :icon="h.item.icon" class="nav-icon" />
+            <span class="min-w-0">
+              <span class="block truncate">{{ h.item.label }}</span>
+              <span v-if="h.via" class="block text-xs font-normal text-ivory/80 truncate">{{ h.via }}</span>
+            </span>
+          </router-link>
+          <p v-if="!hits.length" class="px-2.5 py-3 text-sm text-ivory/70">Topilmadi</p>
+        </template>
+
+        <template v-for="group in visibleGroups" v-else :key="group.title">
           <!-- A folded menu: each block's title opens it (one at a time); folded, it
                says how many links it holds, and lights up when the open page is in it. -->
           <button
             v-if="group.title && foldable"
             type="button"
-            class="w-full flex items-center gap-2 h-8 mt-2 px-2.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider transition-colors hover:bg-gray-100"
-            :class="!isOpen(group) && group.title === activeGroup ? 'text-amber-700' : 'text-gray-500 hover:text-gray-700'"
+            class="w-full flex items-center gap-2.5 h-9 mt-1 px-2.5 rounded-lg text-sm font-semibold transition-colors hover:bg-white/[0.07]"
+            :class="!isOpen(group) && group.title === activeGroup ? 'text-gold-300' : 'text-ivory'"
             :aria-expanded="isOpen(group)"
             @click="toggleGroup(group.title)"
           >
-            <font-awesome-icon icon="chevron-right" class="w-2.5 h-2.5 shrink-0 transition-transform motion-reduce:transition-none" :class="isOpen(group) ? 'rotate-90' : ''" />
+            <span class="w-4 flex justify-center shrink-0">
+              <font-awesome-icon icon="chevron-right" class="w-2.5 h-2.5 opacity-70 transition-transform motion-reduce:transition-none" :class="isOpen(group) ? 'rotate-90' : ''" />
+            </span>
             <span class="truncate">{{ group.title }}</span>
-            <span v-if="!isOpen(group)" class="ml-auto text-[11px] font-medium normal-case tracking-normal tabular-nums">{{ group.items.length }}</span>
+            <span v-if="!isOpen(group)" class="ml-auto text-xs font-medium text-ivory/60 tabular-nums">{{ group.items.length }}</span>
           </button>
-          <p v-else-if="group.title" class="px-2.5 pt-3.5 pb-1 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{{ group.title }}</p>
+          <p v-else-if="group.title" class="px-2.5 pt-4 pb-1 text-xs font-semibold text-ivory/65">{{ group.title }}</p>
           <router-link
             v-for="item in isOpen(group) ? group.items : []"
             :key="item.to"
             :to="item.to"
+            class="nav-link"
+            :class="{ 'nav-link-on': isActive(item.to) }"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
             @click="sidebarOpen = false"
-            class="flex items-center gap-2.5 h-8 px-2.5 rounded-lg text-[13.5px] transition-colors"
-            :class="isActive(item.to)
-              ? 'bg-amber-50 text-amber-800 font-semibold'
-              : 'text-gray-600 font-medium hover:bg-gray-100 hover:text-gray-900'"
           >
-            <font-awesome-icon :icon="item.icon" class="w-4 h-4 shrink-0" :class="isActive(item.to) ? 'text-amber-600' : 'text-gray-400'" />
+            <font-awesome-icon :icon="item.icon" class="nav-icon" />
             <span class="truncate">{{ item.label }}</span>
           </router-link>
+          <div v-if="!group.title && foldable" class="mx-2.5 my-2 h-px bg-white/10"></div>
         </template>
       </nav>
 
-      <div class="p-2.5 border-t border-gray-100 shrink-0">
-        <div class="flex items-center gap-2.5 px-2 py-1.5">
-          <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-            <span class="text-xs font-semibold text-amber-700">{{ displayInitial }}</span>
+      <div class="p-3 border-t border-white/10 shrink-0">
+        <div class="flex items-center gap-2.5 px-2 py-1">
+          <div class="w-8 h-8 rounded-full bg-gold-300 flex items-center justify-center shrink-0">
+            <span class="text-xs font-semibold text-brand-800">{{ displayInitial }}</span>
           </div>
-          <span class="text-sm font-medium text-gray-700 truncate flex-1">{{ displayName }}</span>
-          <button @click="handleLogout" class="icon-btn icon-btn-danger" title="Chiqish">
+          <span class="text-sm font-medium truncate flex-1">{{ displayName }}</span>
+          <button class="icon-btn text-ivory/70 hover:text-white hover:bg-white/10" title="Chiqish" @click="handleLogout">
             <font-awesome-icon icon="right-from-bracket" class="w-4 h-4" />
             <span class="sr-only">Chiqish</span>
           </button>
@@ -62,13 +97,14 @@
 
     <header
       v-if="!hideMobileChrome"
-      class="sticky top-0 z-30 h-14 flex items-center gap-3 bg-white/90 backdrop-blur border-b border-gray-200/80 px-3 lg:hidden"
+      class="on-forest sticky top-0 z-30 h-14 flex items-center gap-2 bg-brand-800 text-ivory px-3 lg:hidden"
     >
-      <button @click="sidebarOpen = true" class="icon-btn w-9 h-9 text-gray-600">
+      <button class="icon-btn w-10 h-10 text-ivory hover:text-white hover:bg-white/10" @click="sidebarOpen = true">
         <font-awesome-icon icon="bars" class="w-4 h-4" />
         <span class="sr-only">Menyu</span>
       </button>
-      <span class="text-sm font-semibold truncate">{{ currentLabel }}</span>
+      <span class="text-sm font-semibold truncate mr-auto">{{ currentLabel }}</span>
+      <img src="/brand/symbol-gold.svg" alt="" class="w-8 h-8 mr-1 shrink-0" />
     </header>
 
     <main class="lg:ml-60 lg:p-8" :class="hideMobileChrome ? 'lg:pt-8' : 'p-4 sm:p-6'">
@@ -80,63 +116,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { NAV_GROUPS, searchNav } from '../nav'
 import { useAuthStore } from '../stores/auth'
 import { roleAllows } from '../router'
 
-// The one frame around every screen: the group overview, the AI support panels and the
-// Etihad Jamoasi (Turon) panels share a single sidebar, so nothing is ever more than one
-// click away. Which links a login sees is decided by the router's own rule.
+// The one frame around every screen: the group overview, the AI bot's panels and the
+// Turon bot's panels share a single sidebar. The menu itself is src/nav.ts; which links a
+// login sees is decided by the router's own rule.
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const sidebarOpen = ref(false)
-
-interface NavItem { to: string; label: string; icon: string }
-const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
-  { title: '', items: [
-    { to: '/', label: 'Guruhlar', icon: 'home' },
-    { to: '/ai', label: 'Statistika', icon: 'chart-line' },
-    { to: '/ai/messages', label: 'Murojaatlar', icon: 'comments' },
-  ] },
-  { title: 'Safar', items: [
-    { to: '/ai/telegram-guruhlar', label: 'Telegram guruhlar', icon: 'paper-plane' },
-    { to: '/ai/groups', label: 'Guruh sozlamalari', icon: 'location-dot' },
-    { to: '/ai/hotels', label: 'Mehmonxonalar', icon: 'hotel' },
-    { to: '/ai/umra-dasturi', label: 'Umra dasturi', icon: 'route' },
-    { to: '/ai/reyslar', label: 'Reyslar', icon: 'plane' },
-    { to: '/ai/majlis', label: 'Majlislar', icon: 'users' },
-    { to: '/ai/safar-sozlamalari', label: 'Safar sozlamalari', icon: 'gear' },
-  ] },
-  { title: 'Bot javoblari', items: [
-    { to: '/ai/qa', label: 'Bilimlar bazasi', icon: 'circle-question' },
-    { to: '/ai/yonaltirish', label: "Murojaat yo'naltirish", icon: 'tag' },
-    { to: '/ai/videos', label: 'Videolar', icon: 'video' },
-    { to: '/ai/templates', label: 'Shablonlar', icon: 'file-lines' },
-    { to: '/ai/bot-sozlamalari', label: 'Bot sozlamalari', icon: 'gear' },
-  ] },
-  { title: 'Xodimlar', items: [
-    { to: '/ai/staff', label: 'Xodimlar', icon: 'users' },
-    { to: '/ai/ellikboshi', label: 'Ellikboshilar', icon: 'user' },
-    { to: '/ai/nazorat', label: 'Nazorat', icon: 'eye' },
-    { to: '/ai/admins', label: 'Adminlar', icon: 'user-shield' },
-    { to: '/ai/qora-royxat', label: "Qora ro'yxat", icon: 'user-slash' },
-    { to: '/ai/xodimlar-sozlamalari', label: 'Xodimlar sozlamalari', icon: 'gear' },
-  ] },
-  { title: 'Etihad Jamoasi', items: [
-    { to: '/team/trips', label: 'Safarlar', icon: 'plane-arrival' },
-    { to: '/team/templates', label: 'Post shablonlari', icon: 'clone' },
-    { to: '/team/paketlar', label: 'Paketlar', icon: 'boxes-stacked' },
-    { to: '/team/kabinet', label: 'Shaxsiy kabinet', icon: 'id-card' },
-    { to: '/team/polls', label: "So'rovnomalar", icon: 'list-ul' },
-    { to: '/team/export', label: 'Eksport', icon: 'file-export' },
-  ] },
-  { title: 'Tizim', items: [
-    { to: '/ai/audit-log', label: 'Audit jurnali', icon: 'clock-rotate-left' },
-    { to: '/ai/redis', label: 'Redis', icon: 'database' },
-  ] },
-]
 
 const visibleGroups = computed(() =>
   NAV_GROUPS
@@ -181,9 +173,39 @@ function toggleGroup(title: string) {
   openGroup.value = openGroup.value === title ? null : title
 }
 
+// The menu's search box: 27 links stand in folded blocks, and many settings are cards
+// inside a page, so typing finds a link by its name or by what its page holds. Ctrl+K (or
+// «/») puts the cursor there from any screen, Enter opens the first match.
+const query = ref('')
+const searchEl = ref<HTMLInputElement | null>(null)
+const hits = computed(() => searchNav(visibleGroups.value, query.value))
+
+function leaveSearch() {
+  query.value = ''
+  sidebarOpen.value = false
+}
+function openFirst() {
+  const first = hits.value[0]
+  if (!first) return
+  leaveSearch()
+  router.push(first.item.to)
+}
+function onHotkey(e: KeyboardEvent) {
+  const el = e.target as HTMLElement | null
+  const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
+  if (!(((e.ctrlKey || e.metaKey) && e.code === 'KeyK') || (e.key === '/' && !typing))) return
+  if (!searchEl.value) return
+  e.preventDefault()
+  sidebarOpen.value = true
+  searchEl.value.focus()
+  searchEl.value.select()
+}
+onMounted(() => window.addEventListener('keydown', onHotkey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onHotkey))
+
 const currentLabel = computed(() => {
   for (const g of NAV_GROUPS) for (const i of g.items) if (i.to === activeTo.value) return i.label
-  return 'Etihad'
+  return 'E’TIQOD'
 })
 
 const displayName = computed(() => {

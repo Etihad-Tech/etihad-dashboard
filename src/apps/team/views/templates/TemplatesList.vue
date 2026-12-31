@@ -3,10 +3,7 @@
     <div class="page">
       <div class="page-head">
         <h1 class="page-title">Post shablonlari</h1>
-        <div v-if="list.length > 8" class="relative w-full sm:w-64 order-last sm:order-none">
-          <font-awesome-icon icon="magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
-          <input v-model="search" type="search" class="input pl-9" placeholder="Shablon nomi" />
-        </div>
+        <SearchInput v-if="list.length > 8" v-model="search" placeholder="Shablon nomi" class="order-last sm:order-none" />
         <button class="btn btn-primary" @click="openCreate">
           <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />Yangi shablon
         </button>
@@ -67,6 +64,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppShell from '../../../../components/AppShell.vue'
+import SearchInput from '../../../../components/SearchInput.vue'
 import BaseModal from '../../../../components/BaseModal.vue'
 import { useConfirm } from '../../../../composables/useConfirm'
 import { useToast } from '../../../../composables/useToast'

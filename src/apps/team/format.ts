@@ -1,6 +1,6 @@
 import type { Participant, Post, PostFields, TopicSlot, Trip } from './api'
 
-// How «Etihad Jamoasi» writes dates, times and a post's place — one definition, so the
+// How the «E'lonlar» section writes dates, times and a post's place — one definition, so the
 // trips list, a trip's posts and a template's posts say the same thing the same way.
 
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek']
