@@ -15,13 +15,13 @@
 
       <div v-else class="card divide-y divide-gray-100">
         <div v-for="h in store.items" :key="h.id" class="flex items-center gap-3 px-4 py-3">
-          <div class="w-9 h-9 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"
+          <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"
             :class="{ 'opacity-50': !h.is_active }">
             <font-awesome-icon icon="hotel" class="w-3.5 h-3.5" />
           </div>
           <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1" :class="{ 'opacity-50': !h.is_active }">
             <span class="text-sm font-medium text-gray-900 truncate">{{ h.name }}</span>
-            <span class="chip chip-blue">{{ cityLabel(h.city) }}</span>
+            <span class="chip" :class="CITY_CHIP[h.city || ''] || 'chip-gray'">{{ cityLabel(h.city) }}</span>
             <span v-if="h.default_tier" class="chip chip-violet">{{ h.default_tier }}</span>
           </div>
           <ToggleSwitch :model-value="h.is_active" :title="h.is_active ? 'Faol' : 'Nofaol'" @update:model-value="toggleActive(h)" />
@@ -126,7 +126,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="label">Nomi</label>
-            <input v-model="form.wifi_name" type="text" placeholder="EtihadHotel" class="input" />
+            <input v-model="form.wifi_name" type="text" placeholder="EtiqodHotel" class="input" />
           </div>
           <div>
             <label class="label">Paroli</label>
@@ -190,6 +190,8 @@ const CITIES = [
   { value: 'jidda', label: 'Jidda' },
   { value: 'flexible', label: 'Har shahar' },
 ]
+// The same three city colours as on every other screen.
+const CITY_CHIP: Record<string, string> = { jidda: 'chip-blue', madina: 'chip-green', makka: 'bg-gold-100 text-gold-700' }
 const cityLabel = (c: string | null) => CITIES.find(x => x.value === c)?.label || '—'
 
 const canSave = computed(() => !!form.value.name.trim())

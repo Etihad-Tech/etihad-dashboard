@@ -29,7 +29,7 @@
             class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 transition-colors"
             @click="selectChat(chat)">
             <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-              :class="chat.type === 'private' ? 'bg-sky-50 text-sky-600' : 'bg-amber-50 text-amber-600'">
+              :class="chat.type === 'private' ? 'bg-sky-50 text-sky-600' : 'bg-brand-50 text-brand-600'">
               <font-awesome-icon :icon="chat.type === 'private' ? 'user' : 'comments'" class="w-3.5 h-3.5" />
             </div>
             <div class="min-w-0 flex-1">

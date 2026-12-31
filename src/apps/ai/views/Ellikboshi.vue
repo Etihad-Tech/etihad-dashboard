@@ -3,53 +3,26 @@
     <div class="page">
       <div class="page-head">
         <h1 class="page-title">Ellikboshilar</h1>
+        <SearchInput v-if="tab === 'guruhlar'" v-model="f.q" placeholder="Guruh yoki ellikboshi" class="order-last sm:order-none" />
+      </div>
+
+      <!-- Two jobs, two tabs: who leads which group (every day) and who the leaders are. -->
+      <div class="seg">
+        <button type="button" class="seg-btn" :class="{ 'seg-btn-on': tab === 'guruhlar' }" @click="view.oyna = ''">
+          Guruhlarga tayinlash <span class="ml-1 text-xs tabular-nums text-gray-500">{{ groups.length }}</span>
+        </button>
+        <button type="button" class="seg-btn" :class="{ 'seg-btn-on': tab === 'royxat' }" @click="view.oyna = 'royxat'">
+          Ro'yxat <span class="ml-1 text-xs tabular-nums text-gray-500">{{ pool.length }}</span>
+        </button>
       </div>
 
       <div v-if="loading" class="flex justify-center py-12"><div class="spinner"></div></div>
 
-      <template v-else>
-        <!-- Pool management -->
-        <div class="card p-4 space-y-3">
-          <div class="flex items-center gap-2">
-            <span class="section-title">Ro'yxat</span>
-            <span class="chip chip-gray">{{ pool.length }}</span>
-          </div>
-
-          <div class="flex flex-wrap gap-1.5">
-            <span v-for="e in pool" :key="e.id" class="inline-flex items-center gap-1.5 h-7 bg-amber-50 border border-amber-100 rounded-full pl-3 pr-1 text-xs">
-              <span class="font-medium text-gray-800">{{ e.name || e.username }}</span>
-              <span v-if="e.name" class="text-gray-400">{{ e.username }}</span>
-              <button :disabled="poolBusy" title="O'chirish"
-                class="w-5 h-5 rounded-full text-gray-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors"
-                @click="removeFromPool(e)">
-                <font-awesome-icon icon="xmark" class="w-2.5 h-2.5" />
-              </button>
-            </span>
-            <span v-if="!pool.length" class="text-sm text-gray-400">Ro'yxat bo'sh</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <input v-model="newUsername" type="text" placeholder="@username" class="input w-44" @keyup.enter="addToPool" />
-            <input v-model="newName" type="text" placeholder="Ism" class="input w-48" @keyup.enter="addToPool" />
-            <button class="btn btn-primary" :disabled="poolBusy || !newUsername.trim()" @click="addToPool">
-              <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />
-              Qo'shish
-            </button>
-          </div>
-          <p v-if="poolError" class="error-text">{{ poolError }}</p>
-        </div>
-
-        <!-- «Ellikboshi to'g'risida ma'lumot» (owner, 27.11.2026): text + photo per leader.
-             The bot posts it ONCE to a group he is assigned to, and the pilgrim cabinet
-             shows it under «Ellikboshim». -->
-        <div v-if="pool.length" class="card divide-y divide-gray-100">
-          <div class="flex items-center gap-2 px-4 py-3">
-            <span class="section-title">Ma'lumot</span>
-            <span class="chip chip-gray">{{ filledCount }} / {{ pool.length }}</span>
-          </div>
+      <template v-else-if="tab === 'royxat'">
+        <div class="card divide-y divide-gray-100">
           <!-- The timer (owner, 27.11.2026): how long after the assignment the bot posts
-               the card to the group. -->
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 text-sm text-gray-700">
+               the leader's card to the group. -->
+          <div v-if="pool.length" class="flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 text-sm text-gray-700">
             <span>Guruhga yuborish: tayinlangandan</span>
             <span class="inline-flex items-center gap-2">
               <input v-model.number="delay.h" type="number" min="0" :max="DELAY_MAX_H" aria-label="Soat"
@@ -64,8 +37,27 @@
             </button>
             <p v-if="delayInvalidText" class="error-text w-full">{{ delayInvalidText }}</p>
           </div>
-          <div v-for="e in pool" :key="e.id" class="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
+
+          <div class="px-4 py-3 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <input v-model="newUsername" type="text" placeholder="@username" aria-label="Username" class="input sm:w-44" @keyup.enter="addToPool" />
+              <input v-model="newName" type="text" placeholder="Ism" aria-label="Ism" class="input sm:w-48" @keyup.enter="addToPool" />
+              <button class="btn btn-secondary" :disabled="poolBusy || !newUsername.trim()" @click="addToPool">
+                <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />
+                Ellikboshi qo'shish
+              </button>
+              <span v-if="pool.length" class="chip chip-gray sm:ml-auto">Ma'lumot {{ filledCount }} / {{ pool.length }}</span>
+            </div>
+            <p v-if="poolError" class="error-text">{{ poolError }}</p>
+          </div>
+
+          <p v-if="!pool.length" class="empty">Ro'yxat bo'sh</p>
+
+          <!-- «Ellikboshi to'g'risida ma'lumot» (owner, 27.11.2026): text + photo per leader.
+               The bot posts it ONCE to a group he is assigned to, and the pilgrim cabinet
+               shows it under «Ellikboshim». -->
+          <div v-for="e in pool" :key="e.id" class="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1 basis-60">
               <div class="w-10 h-10 rounded-full bg-gray-100 overflow-hidden flex items-center justify-center shrink-0">
                 <img v-if="thumbs[e.id]" :src="thumbs[e.id]" alt="" class="w-full h-full object-cover" />
                 <font-awesome-icon v-else icon="user" class="w-4 h-4 text-gray-300" />
@@ -74,38 +66,42 @@
                 <p class="text-sm font-medium text-gray-900 truncate">
                   {{ e.name || e.username }}<span v-if="e.name" class="ml-1.5 font-normal text-gray-400">{{ e.username }}</span>
                 </p>
-                <p v-if="e.phone || e.info_text" class="text-xs text-gray-500 truncate">{{ [e.phone, e.info_text].filter(Boolean).join(' · ') }}</p>
+                <p v-if="e.phone || e.info_text" class="text-xs text-gray-500 truncate">{{ [e.phone, htmlText(cardHtml(e.info_text))].filter(Boolean).join(' · ') }}</p>
               </div>
             </div>
-            <button type="button" class="btn btn-sm shrink-0 self-start sm:self-auto"
-              :class="hasInfo(e) ? 'btn-secondary' : 'btn-primary'" @click="openInfo(e)">
-              <font-awesome-icon :icon="hasInfo(e) ? 'pen' : 'plus'" class="w-3 h-3" />
-              {{ hasInfo(e) ? "Ma'lumotni tahrirlash" : "Ellikboshi to'g'risida ma'lumot qo'shish" }}
+            <button type="button" class="chip" :class="led(e) ? 'chip-brand hover:bg-brand-100' : 'chip-gray'" :disabled="!led(e)" @click="showGroupsOf(e)">
+              {{ led(e) }} guruh
             </button>
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn btn-sm sm:w-40" :class="hasInfo(e) ? 'btn-secondary' : 'btn-primary'" @click="openInfo(e)">
+                <font-awesome-icon :icon="hasInfo(e) ? 'pen' : 'plus'" class="w-3 h-3" />
+                {{ hasInfo(e) ? 'Tahrirlash' : "Ma'lumot qo'shish" }}
+              </button>
+              <button type="button" class="icon-btn icon-btn-danger" title="O'chirish" :disabled="poolBusy" @click="removeFromPool(e)">
+                <font-awesome-icon icon="trash" class="w-3.5 h-3.5" /><span class="sr-only">O'chirish</span>
+              </button>
+            </div>
           </div>
         </div>
+      </template>
 
-        <!-- Per-group assignment -->
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="section-title">Guruhlar</span>
-          <span class="chip chip-gray">{{ filteredGroups.length }}</span>
-          <div class="relative ml-auto w-full sm:w-60">
-            <font-awesome-icon icon="magnifying-glass" class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-            <input v-model="search" type="text" placeholder="Qidirish" class="input pl-9" />
-          </div>
+      <template v-else>
+        <GroupFilter v-if="groups.length" v-model:phase="f.holat" v-model:todo="f.kamchilik" :counts="counts" :todo-count="todoCount" todo-label="Tayinlanmagan" />
+
+        <div v-if="!shown.length" class="card empty">
+          <p>Guruh topilmadi</p>
+          <button v-if="groups.length" type="button" class="btn btn-secondary btn-sm mt-3" @click="reset">Hammasini ko'rsatish</button>
         </div>
-
-        <div v-if="!filteredGroups.length" class="card empty">Guruh topilmadi</div>
         <div v-else class="card divide-y divide-gray-100">
           <!-- One row per group. The DEFAULT shape is the old one — a single select —
                because one leader for the whole trip is still the normal case and making
                every group ask two questions to answer one would be a worse screen than
                the one it replaced. The split is opened per group, by the person who
                actually needs it, and a group that already IS split opens itself. -->
-          <div v-for="g in filteredGroups" :key="g.id" class="flex flex-col md:flex-row md:items-start gap-2 md:gap-4 px-4 py-3">
-            <div class="min-w-0 md:w-72 md:shrink-0 md:pt-2">
+          <div v-for="g in shown" :key="g.id" class="flex flex-col md:flex-row md:items-start gap-2 md:gap-4 px-4 py-3">
+            <div class="min-w-0 md:w-80 lg:w-[26rem] md:shrink-0 md:pt-2">
               <div class="flex items-center gap-2 min-w-0">
-                <p class="text-sm font-medium text-gray-900 truncate">{{ g.title || g.id }}</p>
+                <p class="text-sm font-medium text-gray-900 truncate" :title="g.title || ''">{{ g.title || g.id }}</p>
                 <font-awesome-icon v-if="savedId === g.id" icon="circle-check" class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               </div>
               <!-- «Not assigned» means NOBODY leads this group in EITHER city. It used to
@@ -165,6 +161,17 @@
         </div>
         <input ref="fileEl" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="onPhoto" />
       </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label class="label" for="ellikboshi-name">Ism</label>
+          <input id="ellikboshi-name" v-model="form.name" type="text" maxlength="80" class="input" />
+        </div>
+        <div>
+          <label class="label" for="ellikboshi-username">Username</label>
+          <input id="ellikboshi-username" v-model="form.username" type="text" maxlength="80" placeholder="@username"
+            autocapitalize="none" autocomplete="off" spellcheck="false" class="input" />
+        </div>
+      </div>
       <div v-if="phoneOn">
         <label class="label" for="ellikboshi-phone">Telefon</label>
         <input id="ellikboshi-phone" v-model="form.phone" type="tel" maxlength="32" placeholder="+966 50 123 45 67" class="input" />
@@ -179,7 +186,7 @@
       <p v-if="form.error" class="error-text">{{ form.error }}</p>
       <template #footer>
         <button type="button" class="btn btn-ghost" @click="closeInfo">Bekor qilish</button>
-        <button type="button" class="btn btn-primary" :disabled="form.saving || form.reading || textOver" @click="saveInfo">
+        <button type="button" class="btn btn-primary" :disabled="form.saving || form.reading || textOver || !form.username.trim()" @click="saveInfo">
           Saqlash
         </button>
       </template>
@@ -191,11 +198,17 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AppShell from '../../../components/AppShell.vue'
 import BaseModal from '../../../components/BaseModal.vue'
+import GroupFilter from '../../../components/GroupFilter.vue'
+import SearchInput from '../../../components/SearchInput.vue'
 import api from '../../../api'
 import { useConfirm } from '../../../composables/useConfirm'
+import { useGroupFilter } from '../../../composables/useGroupFilter'
+import { useListQuery } from '../../../composables/useListQuery'
 import { useIntroPost } from '../../../composables/useIntroPost'
 import { useToast } from '../../../composables/useToast'
+import { byGroupNumber } from '../../../utils/groupOrder'
 import { cardHtml, htmlText } from '../../../utils/telegramMarks'
+import { parseDate, today } from '../../team/format'
 
 interface Ellik {
   id: number; username: string; name: string | null; is_active: boolean
@@ -213,6 +226,7 @@ interface Grp {
   ellikboshi_makka: string | null
   ellikboshi_madina: string | null
   trip_over?: boolean
+  trip_start_date?: string | null
 }
 
 type City = 'makka' | 'madina'
@@ -231,7 +245,6 @@ const newName = ref('')
 const poolBusy = ref(false)
 const poolError = ref('')
 
-const search = ref('')
 const savingId = ref<number | null>(null)
 const savedId = ref<number | null>(null)
 
@@ -261,13 +274,39 @@ function closeSplit(g: Grp) {
   const n = new Set(opened.value); n.delete(g.id); opened.value = n
 }
 
-// Unassigned groups first (so the mingboshi sees what still needs a leader).
-const filteredGroups = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  const list = q ? groups.value.filter(g => (g.title || '').toLowerCase().includes(q)) : groups.value
-  return [...list].sort((a, b) => Number(!!cityLeader(a, 'makka') || !!cityLeader(a, 'madina'))
-    - Number(!!cityLeader(b, 'makka') || !!cityLeader(b, 'madina')))
-})
+// Which tab is open is in the address too, so a reload stays where it was.
+const view = useListQuery('oyna')
+const tab = computed(() => (view.oyna === 'royxat' ? 'royxat' : 'guruhlar'))
+
+function phaseOf(g: Grp) {
+  if (g.trip_over) return 'over'
+  const start = parseDate(g.trip_start_date)
+  return start && start <= today() ? 'ontrip' : 'upcoming'
+}
+/** A city of this group nobody leads. A group that is back needs nobody any more. */
+const needsLeader = (g: Grp) => !g.trip_over && (!cityLeader(g, 'makka') || !cityLeader(g, 'madina'))
+
+// Unassigned groups first (so the mingboshi sees what still needs a leader), then by number.
+// The order is taken when the list loads: a row must not jump away while it is being filled.
+const order = ref<number[]>([])
+const { f, shown, counts, todoCount, reset } = useGroupFilter(
+  () => order.value.map(id => groups.value.find(g => g.id === id)).filter((g): g is Grp => !!g),
+  {
+    text: g => [g.title, g.id, ...CITIES.map(c => poolLabel(cityLeader(g, c.key)))].join(' '),
+    phase: phaseOf,
+    todo: needsLeader,
+    sticky: g => touched.value.has(g.id),
+  },
+)
+const touched = ref(new Set<number>())
+
+/** How many groups he leads that are not over — in either city. */
+const led = (e: Ellik) => groups.value.filter(g => !g.trip_over && CITIES.some(c => same(cityLeader(g, c.key), e.username))).length
+function showGroupsOf(e: Ellik) {
+  reset()
+  f.q = e.username
+  view.oyna = ''
+}
 
 function poolLabel(username: string) {
   const e = pool.value.find(x => x.username.toLowerCase() === username.toLowerCase())
@@ -289,6 +328,9 @@ async function loadAll() {
     const [p, gr] = await Promise.all([api.get('/ellikboshilar'), api.get('/groups')])
     pool.value = p.data
     groups.value = gr.data
+    order.value = [...groups.value]
+      .sort((a, b) => Number(needsLeader(b)) - Number(needsLeader(a)) || byGroupNumber(a, b))
+      .map(g => g.id)
   } catch {
     pool.value = []
     groups.value = []
@@ -416,6 +458,7 @@ async function onAssign(g: Grp, city: City | 'both', event: Event) {
       groups.value[idx].ellikboshi_username = makka || madina || null
     }
     savedId.value = g.id
+    touched.value = new Set(touched.value).add(g.id)
     setTimeout(() => { if (savedId.value === g.id) savedId.value = null }, 2000)
   } catch {
     putBack()
@@ -461,6 +504,8 @@ onBeforeUnmount(() => Object.values(thumbs.value).forEach(u => URL.revokeObjectU
 const editing = ref<Ellik | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const form = reactive({
+  name: '',
+  username: '',
   text: '',
   phone: '',
   previewUrl: '' as string,
@@ -480,6 +525,8 @@ const textOver = computed(() => textLen.value > INFO_LIMIT)
 
 function openInfo(e: Ellik) {
   editing.value = e
+  form.name = e.name || ''
+  form.username = e.username
   form.text = e.info_text || ''
   form.phone = e.phone || ''
   form.previewUrl = thumbs.value[e.id] || ''
@@ -546,13 +593,27 @@ function dropPhoto() {
   form.removePhoto = true
 }
 
+/** He changed his @username in Telegram: the server has moved his groups to the new one. */
+function followUsername(old: string, username: string) {
+  for (const g of groups.value) {
+    for (const k of ['ellikboshi_username', 'ellikboshi_makka', 'ellikboshi_madina'] as const) {
+      if (g[k] && same(g[k]!, old)) g[k] = username
+    }
+  }
+}
+
+// One card, one save (owner, 31.12.2026: «сделай редактируемым, а не удалением сразу»): who
+// he is and what is told about him. Deleting him to correct a username lost his groups.
 async function saveInfo() {
   const e = editing.value
-  if (!e || textOver.value) return
+  if (!e || textOver.value || !form.username.trim()) return
+  const renamed = form.username.trim() !== e.username
   form.saving = true
   form.error = ''
   try {
     const { data } = await api.put(`/ellikboshilar/${e.id}/info`, {
+      ...(renamed ? { username: form.username.trim() } : {}),
+      name: form.name.trim(),
       info_text: form.text.trim(),
       ...(phoneOn.value ? { phone: form.phone.trim() } : {}),
       photo_b64: form.newPhoto?.b64 ?? null,
@@ -564,6 +625,16 @@ async function saveInfo() {
     if (form.newPhoto) setThumb(e.id, URL.createObjectURL(form.newPhoto.blob))
     else if (!data.has_photo) setThumb(e.id, null)
     dropPreview()
+    // An older API saves the rest of the card and leaves the @username as it was.
+    if (renamed && data.username === e.username) {
+      editing.value = data
+      form.newPhoto = null
+      form.removePhoto = false
+      form.previewUrl = thumbs.value[e.id] || ''
+      form.error = "Username o'zgarmadi"
+      return
+    }
+    if (renamed) followUsername(e.username, data.username)
     editing.value = null
     toast.success('Saqlandi')
   } catch (err: any) {

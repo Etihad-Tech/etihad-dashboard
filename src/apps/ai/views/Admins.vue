@@ -15,7 +15,7 @@
 
       <div v-else class="card divide-y divide-gray-100">
         <div v-for="a in admins" :key="a.id" class="flex items-center gap-3 px-4 py-3">
-          <div class="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"
+          <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"
             :class="{ 'opacity-50': !a.is_active }">
             <font-awesome-icon icon="user-shield" class="w-3.5 h-3.5" />
           </div>

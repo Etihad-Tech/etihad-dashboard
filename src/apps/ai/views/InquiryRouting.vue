@@ -27,7 +27,7 @@
 
           <div v-else class="divide-y divide-gray-100">
             <div v-for="t in byCategory(cat.key)" :key="t.id" class="flex items-center gap-3 px-4 py-2.5">
-              <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0"
+              <div class="w-8 h-8 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"
                 :class="{ 'opacity-50': !t.is_active }">
                 <font-awesome-icon icon="user" class="w-3.5 h-3.5" />
               </div>

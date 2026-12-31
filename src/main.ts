@@ -63,7 +63,7 @@ import {
    faChevronLeft,
    faChevronDown,
    faLanguage,
-   // Etihad Jamoasi
+   // E'lonlar
    faSquarePollHorizontal, faImage, faPaperclip, faThumbtack, faBolt,
    faLocationArrow, faRotateLeft, faBoxArchive, faUserPlus, faBold, faItalic, faUnderline,
    faIdCard, faBoxesStacked,

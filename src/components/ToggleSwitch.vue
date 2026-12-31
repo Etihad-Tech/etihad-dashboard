@@ -5,7 +5,7 @@
     :aria-checked="modelValue"
     :disabled="disabled"
     class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50"
-    :class="modelValue ? 'bg-emerald-500' : 'bg-gray-300'"
+    :class="modelValue ? 'bg-brand-600' : 'bg-gray-300'"
     @click="emit('update:modelValue', !modelValue)"
   >
     <span

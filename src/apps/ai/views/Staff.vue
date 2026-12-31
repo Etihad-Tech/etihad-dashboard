@@ -2,7 +2,8 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <h1 class="page-title">Xodimlar</h1>
+        <h1 class="page-title">Xodimlar ro'yxati</h1>
+        <SearchInput v-if="staff.length > 8" v-model="search" placeholder="Ism, username, lavozim, telefon" class="order-last sm:order-none sm:w-72" />
         <button class="btn btn-primary" @click="openAdd">
           <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />
           Qo'shish
@@ -12,6 +13,8 @@
       <div v-if="loading" class="flex justify-center py-12"><div class="spinner"></div></div>
 
       <div v-else-if="staff.length === 0" class="card empty">Xodimlar yo'q</div>
+
+      <div v-else-if="!grouped.length" class="card empty">Topilmadi</div>
 
       <div v-else class="space-y-4">
         <div v-for="group in grouped" :key="group.location" class="card overflow-hidden">
@@ -123,6 +126,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AppShell from '../../../components/AppShell.vue'
 import BaseModal from '../../../components/BaseModal.vue'
+import SearchInput from '../../../components/SearchInput.vue'
 import ToggleSwitch from '../../../components/ToggleSwitch.vue'
 import api from '../../../api'
 import { useConfirm } from '../../../composables/useConfirm'
@@ -172,7 +176,7 @@ function roleMeta(role: string) {
     case 'airport':
       return { label: 'Aeroport', icon: 'plane-arrival', bg: 'bg-sky-50', fg: 'text-sky-600' }
     default:
-      return { label: 'Tashkiliy guruh', icon: 'broom', bg: 'bg-amber-50', fg: 'text-amber-600' }
+      return { label: 'Tashkiliy guruh', icon: 'broom', bg: 'bg-gold-100', fg: 'text-gold-700' }
   }
 }
 
@@ -184,10 +188,14 @@ const staff = ref<Staff[]>([])
 const loading = ref(false)
 const saving = ref(false)
 
+const search = ref('')
 const grouped = computed(() => {
   const order = ['all', 'makka', 'madina']
   const map: Record<string, Staff[]> = {}
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
   for (const s of staff.value) {
+    const text = [s.username, s.name, roleMeta(s.role).label, s.phone, s.hotel, s.telegram_id].join(' ').toLowerCase()
+    if (!words.every(w => text.includes(w))) continue
     ;(map[s.location] ||= []).push(s)
   }
   const keys = Object.keys(map).sort((a, b) => {

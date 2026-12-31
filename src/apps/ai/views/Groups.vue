@@ -3,37 +3,43 @@
     <div class="page">
       <div class="page-head">
         <h1 class="page-title">Guruh sozlamalari</h1>
-        <span v-if="!loading" class="text-sm text-gray-500">{{ filtered.length }} ta</span>
-        <input v-model="search" type="text" placeholder="Qidirish..." class="input w-full sm:w-56" />
+        <SearchInput v-model="f.q" placeholder="Raqam, nom, ellikboshi, mehmonxona" class="sm:w-80" />
       </div>
+
+      <GroupFilter v-if="groups.length" v-model:phase="f.holat" v-model:todo="f.kamchilik" :counts="counts" :todo-count="todoCount" />
 
       <div v-if="loading" class="flex justify-center py-12"><div class="spinner"></div></div>
 
-      <div v-else-if="!filtered.length" class="card empty">Guruh topilmadi</div>
+      <div v-else-if="!shown.length" class="card empty">
+        <p>Guruh topilmadi</p>
+        <button v-if="groups.length" type="button" class="btn btn-secondary btn-sm mt-3" @click="reset">Hammasini ko'rsatish</button>
+      </div>
 
-      <div v-else class="grid gap-3">
-        <div v-for="g in filtered" :key="g.id" class="card p-4">
-          <div class="flex flex-wrap items-center gap-2 mb-3">
-            <div class="min-w-0 flex-1 basis-48">
-              <p class="text-sm font-semibold text-gray-900 truncate">{{ g.title || g.id }}</p>
-              <p class="text-xs text-gray-400 font-mono">{{ g.id }}</p>
-            </div>
+      <div v-else class="space-y-2">
+        <!-- A line per group with what is saved on it; the form opens under the line. -->
+        <div v-for="g in shown" :key="g.id" :id="`g${g.id}`" class="card scroll-mt-20">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2 p-2 pr-3">
+            <button type="button" class="flex items-center gap-3 min-w-0 flex-1 basis-72 px-2 py-1.5 rounded-xl text-left"
+              :aria-expanded="opened.has(g.id)" @click="toggle(g.id)">
+              <font-awesome-icon icon="chevron-right" class="w-3 h-3 shrink-0 text-gray-400 transition-transform motion-reduce:transition-none" :class="{ 'rotate-90': opened.has(g.id) }" />
+              <span class="min-w-0">
+                <span class="block text-sm font-semibold text-gray-900 truncate">{{ g.title || g.id }}</span>
+                <span class="block text-xs text-gray-500 truncate">{{ g.line }}</span>
+              </span>
+            </button>
             <span v-if="savedId === g.id" class="chip chip-green">
               <font-awesome-icon icon="check" class="w-3 h-3" /> Saqlandi
             </span>
-            <span v-if="!hasLocation(g)" class="chip chip-red">Kechalar yo'q</span>
-            <!-- The CRM binding at a glance. Unbound = the pilgrim cabinet has no group
-                 link and no ellikboshi for these pilgrims; the block below fixes it. -->
-            <span class="chip" :class="g.crm_link ? 'chip-green' : 'chip-red'"
-              :title="g.crm_link ? `CRM: ${g.crm_link.departure_id} / ${g.crm_link.group_index}` : undefined">
-              {{ g.crm_link ? `CRM · ${crmLabel(g.crm_link)}` : "CRMga bog'lanmagan" }}
-            </span>
+            <span v-else-if="isDirty(g)" class="chip chip-brand">Saqlanmagan</span>
+            <!-- An unbound chat = the pilgrim cabinet has no group link and no ellikboshi
+                 for these pilgrims; the CRM block below fixes it. -->
+            <span v-for="i in g.issues" :key="i.key" class="chip chip-amber">{{ i.label }}</span>
             <!-- Fully-silent switch (admin here; the main nazoratchi has the same
                  toggle in the Nazorat panel). Saves IMMEDIATELY via its own
                  endpoint — deliberately independent of the Saqlash button, so
                  silencing a group never rides along with unrelated form edits. -->
             <button v-if="isAdmin" @click="toggleSilent(g)" :disabled="silentSavingId === g.id"
-              class="chip transition-colors" :class="g.bot_silent ? 'chip-red' : 'chip-gray hover:bg-gray-200'"
+              class="chip transition-colors" :class="g.bot_silent ? 'chip-red' : 'chip-green'"
               :title="g.bot_silent ? 'Bot javob yozmaydi' : 'Bot javob beradi'">
               <font-awesome-icon :icon="g.bot_silent ? 'toggle-off' : 'toggle-on'" class="w-3.5 h-3.5" />
               {{ g.bot_silent ? 'Bot jim' : 'Bot faol' }}
@@ -44,6 +50,8 @@
             </span>
           </div>
 
+          <div v-if="opened.has(g.id)" class="border-t border-gray-100 p-4">
+          <p class="mb-3 text-xs text-gray-500 font-mono">{{ g.id }}</p>
           <!-- CRM BINDING. «This chat is CRM group 006» — the row the pilgrim cabinet's
                group link, invite link and ellikboshi all hang off. Two ways in, one row:
                the bot proposes in the chat and the ellikboshi taps, or the office types
@@ -77,7 +85,7 @@
               <p v-if="bindForm(g.id).candidates!.length === 0" class="text-gray-500">Topilmadi</p>
               <label v-for="c in bindForm(g.id).candidates" :key="c.departure_id + ':' + c.group_index"
                 class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" :name="`crm-${g.id}`" :value="c" v-model="bindForm(g.id).chosen" class="accent-amber-600" />
+                <input type="radio" :name="`crm-${g.id}`" :value="c" v-model="bindForm(g.id).chosen" class="accent-brand-600" />
                 <span class="text-gray-800">{{ candidateLabel(c) }}</span>
               </label>
               <div v-if="bindForm(g.id).candidates!.length">
@@ -205,9 +213,9 @@
               <span v-if="programs[String(g.id)].warnings.includes('map_mismatch')" class="text-amber-700">kechalar farq qiladi</span>
               <span v-if="programs[String(g.id)].warnings.includes('package_no_template')" class="text-amber-700">paket dasturi yo'q</span>
               <span v-if="programs[String(g.id)].warnings.includes('tier_inferred')" class="text-amber-700">Daraja avtomatik</span>
-              <router-link :to="{ path: '/ai/umra-dasturi', query: { group: String(g.id) } }" class="text-amber-700 font-medium hover:underline">Ochish</router-link>
+              <router-link :to="{ path: '/ai/umra-dasturi', query: { group: String(g.id) } }" class="link">Ochish</router-link>
               <button v-if="programs[String(g.id)].source === 'template'" @click="customizeProgram(g)" :disabled="programSavingId === g.id"
-                class="text-gray-500 hover:text-gray-900 disabled:opacity-50">Moslashtirish</button>
+                class="link disabled:opacity-50">Moslashtirish</button>
               <button v-else @click="revertProgram(g)" :disabled="programSavingId === g.id"
                 class="text-gray-500 hover:text-rose-600 disabled:opacity-50">Shablonga qaytarish</button>
             </template>
@@ -219,6 +227,7 @@
               {{ savingId === g.id ? 'Saqlanmoqda...' : 'Saqlash' }}
             </button>
           </div>
+          </div>
         </div>
       </div>
     </div>
@@ -226,15 +235,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import AppShell from '../../../components/AppShell.vue'
+import GroupFilter from '../../../components/GroupFilter.vue'
+import SearchInput from '../../../components/SearchInput.vue'
 import api, { teamApi } from '../../../api'
 import { useAuthStore } from '../../../stores/auth'
 import { useHotelsStore } from '../../../stores/hotels'
 import { useToast } from '../../../composables/useToast'
 import { useConfirm } from '../../../composables/useConfirm'
 import { useIntroPost } from '../../../composables/useIntroPost'
+import { useGroupFilter } from '../../../composables/useGroupFilter'
+import { fmtDate, today, type TripPhase } from '../../team/format'
 import { byGroupNumber } from '../../../utils/groupOrder'
+import { factsOf, issuesOf, ISSUE_LABEL, type Issue } from '../../../utils/groupIssues'
 
 // Dashboard-managed hotel list (Mehmonxonalar page), filtered by city slot.
 // Keeps a group's already-saved hotel in the list even if it was later removed.
@@ -281,6 +296,11 @@ interface Grp {
   // once it was bound. Both are written by their own endpoints, never by Saqlash.
   crm_link: CrmLink | null
   invite_link: string | null
+  // As SAVED, for the closed line: what it says, what is missing, and the form's fields
+  // at that moment — a form that differs from them is marked «Saqlanmagan».
+  line: string
+  issues: Issue[]
+  saved: string
 }
 
 interface CrmLink {
@@ -308,6 +328,7 @@ interface BindForm {
   error: string
 }
 
+const route = useRoute()
 const authStore = useAuthStore()
 const toast = useToast()
 const { confirm } = useConfirm()
@@ -378,7 +399,6 @@ async function toggleSilent(g: Grp) {
 
 const loading = ref(false)
 const groups = ref<Grp[]>([])
-const search = ref('')
 const savingId = ref<number | null>(null)
 const savedId = ref<number | null>(null)
 const errorId = ref<number | null>(null)
@@ -436,18 +456,72 @@ function isSplit(g: Grp): boolean {
   return mk !== md
 }
 
-const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  const list = q
-    ? groups.value.filter(g => (g.title || '').toLowerCase().includes(q) || String(g.id).includes(q))
-    : groups.value
+function phaseOf(g: Grp): TripPhase {
+  if (g.trip_over) return 'over'
+  const start = parseStart(g.trip_start_date)
+  return start && start <= today() ? 'ontrip' : 'upcoming'
+}
+
+// The line of a closed card, in the words of the form: «2 yan, shan · Jidda → Makka →
+// Madina · 10 kecha · Ali (@ali)».
+function lineOf(g: Grp): string {
+  const nights = totalNights(g)
+  const mk = g.ellikboshi_makka || g.ellikboshi_username
+  const md = g.ellikboshi_madina || g.ellikboshi_username
+  const leaders = [...new Set([mk, md].filter(Boolean))].map(leaderLabel).join(' / ')
+  return [
+    g.trip_start_date ? fmtDate(parseStart(g.trip_start_date), true) : '',
+    nights ? routeLabel(g, g.order) : '',
+    nights ? `${nights} kecha` : '',
+    leaders,
+  ].filter(Boolean).join(' · ')
+}
+
+const formOf = (g: Grp) => JSON.stringify([
+  g.trip_start_date, g.order, ...[g.jidda_nights, g.madina_nights, g.makka_nights].map(numOrNull),
+  g.hotel_tier, g.ellikboshi_username, g.hotel_makka, g.hotel_madina, g.hotel_jidda, topicOrClear(g.bot_topic_id),
+])
+const isDirty = (g: Grp) => formOf(g) !== g.saved
+
+/** Called when the form and the server say the same: on load and on save. */
+function markSaved(g: Grp) {
+  g.saved = formOf(g)
+  refreshLine(g)
+}
+function refreshLine(g: Grp) {
+  g.line = lineOf(g)
+  g.issues = g.trip_over ? [] : issuesOf(factsOf({ ...g, ...computeRanges(g) }))
+}
+
+const { f, shown, counts, todoCount, reset } = useGroupFilter(
   // Order by the #NNN number in each group's title (see utils/groupOrder) so the
   // list always reads #001, #002, #003… instead of raw API order.
-  return [...list].sort(byGroupNumber)
-})
+  () => [...groups.value].sort(byGroupNumber),
+  {
+    text: g => [g.title, g.id, g.line, g.hotel_makka, g.hotel_madina, g.crm_link ? crmLabel(g.crm_link) : ''].join(' '),
+    phase: phaseOf,
+    todo: g => g.issues.length > 0,
+    sticky: g => opened.value.has(g.id),
+  },
+)
 
-function hasLocation(g: Grp) {
-  return (g.madina_nights != null && g.madina_nights !== '') || (g.makka_nights != null && g.makka_nights !== '')
+const opened = ref(new Set<number>())
+function toggle(id: number) {
+  const next = new Set(opened.value)
+  if (!next.delete(id)) next.add(id)
+  opened.value = next
+}
+const open = (id: number) => { opened.value = new Set(opened.value).add(id) }
+// A search that leaves one group opens it: the number was typed to get to its form.
+watch(() => (f.q && shown.value.length === 1 ? shown.value[0]!.id : null), (id) => { if (id) open(id) })
+
+/** ?group=… — the way in from «Guruhlar». */
+async function openAsked() {
+  const id = Number(route.query.group)
+  if (!id || !groups.value.some(g => g.id === id)) return
+  open(id)
+  await nextTick()
+  document.getElementById(`g${id}`)?.scrollIntoView({ block: 'start' })
 }
 
 /** The topic field, as the API wants it: a real id, or 0 to CLEAR the binding.
@@ -510,9 +584,9 @@ function computeRanges(g: Grp) {
 
 const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
 const CITY_META = {
-  jidda: { label: 'Jidda', dot: 'bg-amber-400' },
-  madina: { label: 'Madina', dot: 'bg-emerald-400' },
-  makka: { label: 'Makka', dot: 'bg-sky-400' },
+  jidda: { label: 'Jidda', dot: 'bg-sky-400' },
+  madina: { label: 'Madina', dot: 'bg-emerald-500' },
+  makka: { label: 'Makka', dot: 'bg-gold-500' },
 } as const
 type City = keyof typeof CITY_META
 
@@ -734,8 +808,12 @@ async function load() {
         bot_topic_id: g.bot_topic_id ?? '',
         crm_link: g.crm_link ?? null,
         invite_link: g.invite_link ?? null,
+        line: '',
+        issues: [],
+        saved: '',
       }
     })
+    groups.value.forEach(markSaved)
   } catch {
     groups.value = []
   } finally {
@@ -767,6 +845,7 @@ async function save(g: Grp) {
     })
     // A changed box sets both cities (the server's rule), so the card says the same.
     if (changed) g.saved_leader = g.ellikboshi_makka = g.ellikboshi_madina = leader
+    markSaved(g)
     savedId.value = g.id
     setTimeout(() => { if (savedId.value === g.id) savedId.value = null }, 2500)
   } catch (e: any) {
@@ -864,6 +943,7 @@ async function bind(g: Grp) {
     })
     g.crm_link = data.crm_link
     g.invite_link = data.invite_link ?? g.invite_link
+    g.issues = g.issues.filter(i => i.key !== 'crm')
     delete bindForms.value[g.id]
     toast.success(`CRM guruhi bog'landi: ${crmLabel(data.crm_link)}-guruh`)
     // The link is minted in the same call. When the bot is not admin in the chat it
@@ -889,6 +969,7 @@ async function unbind(g: Grp) {
     await api.delete(`/groups/${g.id}/crm-link`)
     g.crm_link = null
     g.invite_link = null
+    if (!g.trip_over) g.issues = [...g.issues, { key: 'crm', label: ISSUE_LABEL.crm }]
     delete remintError.value[g.id]
     toast.success("CRM bog'lanishi olib tashlandi")
   } catch (e: any) {
@@ -924,5 +1005,12 @@ async function remint(g: Grp) {
   }
 }
 
-onMounted(() => { hotelsStore.fetch(); load(); loadPrograms(); loadPool() })
+onMounted(async () => {
+  hotelsStore.fetch()
+  loadPrograms()
+  await Promise.all([load(), loadPool()])
+  // The names come from the leaders' list, which may answer after the groups.
+  groups.value.forEach((g) => { if (!isDirty(g)) refreshLine(g) })
+  openAsked()
+})
 </script>

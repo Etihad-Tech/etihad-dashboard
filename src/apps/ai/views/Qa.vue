@@ -3,6 +3,7 @@
     <div class="page">
       <div class="page-head">
         <h1 class="page-title">Bilimlar bazasi</h1>
+        <SearchInput v-if="entries.length" v-model="search" placeholder="Savol, javob yoki kalit so'z" class="order-last sm:order-none sm:w-72" />
         <button class="btn btn-primary" @click="openAdd">
           <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />
           Qo'shish
@@ -35,14 +36,14 @@
       <div v-if="!loading && entries.length" class="flex flex-wrap items-center gap-1.5">
         <button
           class="chip"
-          :class="categoryFilter === '' ? 'chip-amber' : 'chip-gray hover:bg-gray-200'"
+          :class="categoryFilter === '' ? 'bg-brand-600 text-white' : 'chip-gray hover:bg-gray-200'"
           @click="categoryFilter = ''"
         >Barchasi · {{ scoped.length }}</button>
         <button
           v-for="c in categories"
           :key="c.name"
           class="chip"
-          :class="categoryFilter === c.name ? 'chip-amber' : 'chip-gray hover:bg-gray-200'"
+          :class="categoryFilter === c.name ? 'bg-brand-600 text-white' : 'chip-gray hover:bg-gray-200'"
           @click="categoryFilter = c.name"
         >{{ c.name }} · {{ c.count }}</button>
       </div>
@@ -50,6 +51,8 @@
       <div v-if="loading" class="flex justify-center py-12"><div class="spinner"></div></div>
 
       <div v-else-if="entries.length === 0" class="card empty">Savollar yo'q</div>
+
+      <div v-else-if="!grouped.length" class="card empty">Topilmadi</div>
 
       <div v-else class="space-y-3">
         <div v-for="group in grouped" :key="group.category" class="card overflow-hidden">
@@ -158,6 +161,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppShell from '../../../components/AppShell.vue'
 import BaseModal from '../../../components/BaseModal.vue'
+import SearchInput from '../../../components/SearchInput.vue'
 import QaEntryCard from '../components/QaEntryCard.vue'
 import api from '../../../api'
 import { useHotelsStore } from '../../../stores/hotels'
@@ -193,12 +197,21 @@ const categoryFilter = ref('')
 const cityFilter = ref('')
 const hotelFilter = ref('')
 
+const search = ref('')
+function matches(q: Qa): boolean {
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const text = [q.question, q.answer, q.keywords, q.category, q.subcategory, q.staff_username, q.hotel].join(' ').toLowerCase()
+  return words.every(w => text.includes(w))
+}
+
 // The entries a group in the picked city / hotel CAN receive — generic (NULL-scope)
 // rows plus the rows scoped to that city/hotel. Same rule the bot's find_qa applies,
 // so this view answers "what does a Saja group actually see".
 const scoped = computed(() => entries.value.filter(q =>
   (!cityFilter.value || !q.city || q.city === cityFilter.value)
   && (!hotelFilter.value || !q.hotel || q.hotel === hotelFilter.value)
+  && matches(q)
 ))
 
 // Distinct categories with counts, for the filter chips ('Boshqa' = no category).
@@ -241,8 +254,9 @@ const allSubcategories = computed(() => [...new Set(entries.value.map(q => q.sub
 const openCat = reactive<Record<string, boolean>>({})
 const openSub = reactive<Record<string, boolean>>({})
 const subKey = (cat: string, sub: string) => `${cat}:::${sub}`
-const isCatOpen = (c: string) => !!openCat[c]
-const isSubOpen = (c: string, s: string) => !!openSub[subKey(c, s)]
+// While a search is typed everything found is unfolded: a folded match is not a match seen.
+const isCatOpen = (c: string) => !!search.value.trim() || !!openCat[c]
+const isSubOpen = (c: string, s: string) => !!search.value.trim() || !!openSub[subKey(c, s)]
 const toggleCat = (c: string) => { openCat[c] = !openCat[c] }
 const toggleSub = (c: string, s: string) => { openSub[subKey(c, s)] = !openSub[subKey(c, s)] }
 function setAllOpen(v: boolean) {
