@@ -14,7 +14,7 @@
           <div
             class="max-w-[85%] px-3.5 py-2 rounded-2xl text-sm whitespace-pre-line"
             :class="ctx.role === 'user'
-              ? 'bg-amber-600 text-white rounded-br-md'
+              ? 'bg-brand-600 text-white rounded-br-md'
               : 'bg-gray-100 text-gray-800 rounded-bl-md'"
           >
             {{ ctx.content }}

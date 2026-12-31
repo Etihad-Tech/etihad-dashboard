@@ -27,9 +27,8 @@
                </button>
                <!-- The panel's own mark. A controller never sees the sidebar on a phone,
                     so without it the app opens on an unbranded sheet of numbers. -->
-               <img v-else src="/logo.svg" alt="" aria-hidden="true"
-                  class="w-9 h-9 shrink-0 rounded-[0.85rem] bg-white p-1 lg:hidden"
-                  style="box-shadow: 0 1px 2px rgba(16,24,40,0.06)" />
+               <img v-else src="/favicon.svg" alt="" aria-hidden="true"
+                  class="w-9 h-9 shrink-0 rounded-[0.7rem] lg:hidden" />
 
                <!-- The phone's title. One copy, one size, one place — it neither moves
                     nor resizes as the page scrolls under it. -->

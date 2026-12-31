@@ -154,7 +154,7 @@ const router = createRouter({
       ],
     },
 
-    // «Etihad Jamoasi» (remade 2026-11-10): the trips list is its first screen; a post is
+    // «E'lonlar» (remade 2026-11-10): the trips list is its first screen; a post is
     // added and edited in a dialog on its trip's page, so the old post pages lead there.
     { path: '/team', redirect: '/team/trips' },
     {

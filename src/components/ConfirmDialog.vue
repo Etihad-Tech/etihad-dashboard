@@ -8,8 +8,8 @@
       <div class="modal-panel bg-white rounded-2xl w-full max-w-sm shadow-xl p-5">
         <div class="flex items-start gap-3">
           <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-            :class="s.tone === 'primary' ? 'bg-amber-50' : 'bg-rose-50'">
-            <font-awesome-icon :icon="s.icon" class="w-4 h-4" :class="s.tone === 'primary' ? 'text-amber-600' : 'text-rose-600'" />
+            :class="s.tone === 'primary' ? 'bg-brand-50' : 'bg-rose-50'">
+            <font-awesome-icon :icon="s.icon" class="w-4 h-4" :class="s.tone === 'primary' ? 'text-brand-600' : 'text-rose-600'" />
           </div>
           <div class="min-w-0 pt-0.5">
             <h3 class="font-semibold text-gray-900">{{ s.title }}</h3>

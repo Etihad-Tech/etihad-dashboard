@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { aiApi, teamApi } from '../api'
+import { phaseNote, tripPhase, type TripPhase } from '../apps/team/format'
+import { factsOf, issuesOf, ISSUE_LABEL, type GroupFacts, type Issue } from '../utils/groupIssues'
 
 export interface GroupInfo {
   chat_id: string
@@ -20,12 +22,19 @@ export interface GroupInfo {
   trip_start_date: string | null  // 'YYYY-MM-DD' departure date; drives the exact flight answer
   hotel_makka: string | null  // this group's Makka hotel (per-hotel facility answers)
   hotel_madina: string | null  // this group's Madina hotel
+  phase: TripPhase       // where the trip stands today, by Turon's own dates
+  phase_note: string     // «8 kundan keyin», «Safarda · 3-kun»
+  facts: GroupFacts
+  issues: Issue[]        // what is still missing (utils/groupIssues)
 }
 
 export const useGroupsStore = defineStore('groups', () => {
   const items = ref<GroupInfo[]>([])
   const loading = ref(false)
   const sending = ref<string | null>(null)
+  // The servers that did not answer the last load, by name — the page says so instead of
+  // showing an empty list or groups «without a bot».
+  const failed = ref<string[]>([])
 
   async function fetchGroups() {
     loading.value = true
@@ -35,6 +44,13 @@ export const useGroupsStore = defineStore('groups', () => {
         teamApi.get('/api/group-chats'),
         aiApi.get('/groups'),
       ])
+
+      failed.value = [
+        ...(tripsResult.status === 'rejected' || teamGroupsResult.status === 'rejected' ? ['Turon bot'] : []),
+        ...(aiGroupsResult.status === 'rejected' ? ['AI bot'] : []),
+      ]
+      // Without the trips there is no list: keep what is on the screen.
+      if (tripsResult.status === 'rejected') return
 
       const turonGroupIds = new Set<string>()
       if (teamGroupsResult.status === 'fulfilled') {
@@ -47,25 +63,9 @@ export const useGroupsStore = defineStore('groups', () => {
       // both come from /groups — the AI endpoint the qa role can call. (/messages/groups
       // is admin-only, so a qa login would get an empty ai_bot set and the Start button
       // would stay locked.) /groups is already Turon-filtered to trip-bound groups.
-      const aiGroupIds = new Set<string>()
-      const tierById = new Map<string, string>()
-      const leaderById = new Map<string, string>()
-      const makkaLeadById = new Map<string, string>()
-      const madinaLeadById = new Map<string, string>()
-      const dateById = new Map<string, string>()
-      const makkaById = new Map<string, string>()
-      const madinaById = new Map<string, string>()
+      const aiRows = new Map<string, any>()
       if (aiGroupsResult.status === 'fulfilled') {
-        for (const g of aiGroupsResult.value.data) {
-          aiGroupIds.add(String(g.id))
-          tierById.set(String(g.id), g.hotel_tier || '')
-          leaderById.set(String(g.id), g.ellikboshi_username || '')
-          makkaLeadById.set(String(g.id), g.ellikboshi_makka || '')
-          madinaLeadById.set(String(g.id), g.ellikboshi_madina || '')
-          dateById.set(String(g.id), g.trip_start_date || '')
-          makkaById.set(String(g.id), g.hotel_makka || '')
-          madinaById.set(String(g.id), g.hotel_madina || '')
-        }
+        for (const g of aiGroupsResult.value.data) aiRows.set(String(g.id), g)
       }
 
       const merged: GroupInfo[] = []
@@ -73,21 +73,39 @@ export const useGroupsStore = defineStore('groups', () => {
         for (const trip of tripsResult.value.data) {
           if (!trip.group_chat_id) continue
           const chatId = String(trip.group_chat_id)
+          const row = aiRows.get(chatId)
+          const ai_bot = !!row
+          const turon_bot = turonGroupIds.has(chatId)
+          const facts = factsOf(row ?? {})
+          const phase = tripPhase(trip)
+          // Without the AI bot nothing is known about the group's settings, so only the
+          // missing bot is named; a trip that is over needs nothing any more.
+          const issues: Issue[] = []
+          if (phase !== 'over') {
+            // A bot is missing only when its list arrived without this group.
+            if (!ai_bot && !failed.value.includes('AI bot')) issues.push({ key: 'ai_bot', label: ISSUE_LABEL.ai_bot })
+            if (!turon_bot && !failed.value.includes('Turon bot')) issues.push({ key: 'turon_bot', label: ISSUE_LABEL.turon_bot })
+            if (ai_bot) issues.push(...issuesOf(facts))
+          }
           merged.push({
             chat_id: chatId,
             title: trip.name,
-            ai_bot: aiGroupIds.has(chatId),
-            turon_bot: turonGroupIds.has(chatId),
+            ai_bot,
+            turon_bot,
             trip_id: trip.trip_id,
             trip_name: trip.name,
             is_activated: !!trip.is_activated,
-            hotel_tier: tierById.get(chatId) ?? '',
-            ellikboshi_username: leaderById.get(chatId) ?? '',
-            ellikboshi_makka: makkaLeadById.get(chatId) ?? '',
-            ellikboshi_madina: madinaLeadById.get(chatId) ?? '',
-            trip_start_date: dateById.get(chatId) ?? '',
-            hotel_makka: makkaById.get(chatId) ?? '',
-            hotel_madina: madinaById.get(chatId) ?? '',
+            hotel_tier: row?.hotel_tier || '',
+            ellikboshi_username: row?.ellikboshi_username || '',
+            ellikboshi_makka: row?.ellikboshi_makka || '',
+            ellikboshi_madina: row?.ellikboshi_madina || '',
+            trip_start_date: row?.trip_start_date || '',
+            hotel_makka: row?.hotel_makka || '',
+            hotel_madina: row?.hotel_madina || '',
+            phase,
+            phase_note: phaseNote(trip),
+            facts,
+            issues,
           })
         }
       }
@@ -136,5 +154,5 @@ export const useGroupsStore = defineStore('groups', () => {
 
 
 
-  return { items, loading, sending, fetchGroups, sendNowPosts }
+  return { items, loading, sending, failed, fetchGroups, sendNowPosts }
 })

@@ -13,7 +13,7 @@
       </label>
       <label v-for="r in shownRows" :key="r.key"
         class="flex items-center gap-3 px-5 py-2.5 border-b border-gray-100 last:border-b-0 cursor-pointer transition-colors"
-        :class="isPicked(r.key) ? 'bg-amber-50/70' : 'hover:bg-gray-50'">
+        :class="isPicked(r.key) ? 'bg-brand-50' : 'hover:bg-gray-50'">
         <input v-if="mode === 'template'" v-model="templateId" type="radio" :value="r.key" class="checkbox rounded-full" />
         <TickBox v-else :state="sel.has(r.key as string) ? 'all' : 'none'" label="Tanlash" @tick="sel.toggle(r.key as string, $event)" />
         <span class="flex-1 min-w-0">

@@ -2,13 +2,13 @@
   <div class="mt-2 space-y-1.5">
     <p class="text-xs text-gray-500 leading-relaxed">
       <template v-for="(g, i) in listed" :key="g.trip_id">
-        <RouterLink :to="`/team/trips/${g.trip_id}`" class="hover:text-amber-700 transition-colors">{{ groupTitle(g.name) }}</RouterLink>{{ i < listed.length - 1 ? ' · ' : '' }}
+        <RouterLink :to="`/team/trips/${g.trip_id}`" class="hover:text-brand-600 transition-colors">{{ groupTitle(g.name) }}</RouterLink>{{ i < listed.length - 1 ? ' · ' : '' }}
       </template>
-      <button v-if="hidden" type="button" class="ml-1 font-medium text-amber-700 hover:text-amber-800" @click="all = true">
+      <button v-if="hidden" type="button" class="link ml-1" @click="all = true">
         yana {{ hidden }} ta
       </button>
     </p>
-    <p v-if="item.running" class="flex items-center gap-2 text-xs font-medium text-amber-700 tabular-nums">
+    <p v-if="item.running" class="flex items-center gap-2 text-xs font-medium text-brand-600 tabular-nums">
       <span class="spinner w-3 h-3 border-[1.5px]"></span>Yuborilmoqda: {{ sent.length }} / {{ item.groups.length }} guruh
     </p>
     <template v-else-if="!item.deleting">

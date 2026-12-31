@@ -109,7 +109,7 @@
                     class="flex items-center gap-2 rounded-xl border border-gray-100 pl-3 pr-1.5 h-10">
                     <span class="flex-1 min-w-0 truncate text-sm font-mono text-gray-800" :title="'@' + bot.username">@{{ bot.username }}</span>
                     <template v-if="isDefaultBot(bot.username)">
-                      <span class="chip chip-amber" title="Tizim uchun zarur bot — bu yerdan o'chirib bo'lmaydi">ETIHAD</span>
+                      <span class="chip chip-brand" title="Tizim uchun zarur bot — bu yerdan o'chirib bo'lmaydi">E’TIQOD</span>
                     </template>
                     <template v-else>
                       <label class="flex items-center gap-1.5 text-xs text-gray-500 select-none">
@@ -163,7 +163,7 @@
               </span>
             </div>
             <div class="h-1.5 rounded-full bg-gray-200 overflow-hidden">
-              <div class="h-full rounded-full bg-sky-500 transition-all duration-300" :style="{ width: progress + '%' }"></div>
+              <div class="h-full rounded-full bg-brand-600 transition-all duration-300" :style="{ width: progress + '%' }"></div>
             </div>
             <p v-if="status.currentKey" class="text-xs text-gray-500 break-words">
               Hozir: {{ titleOf(status.currentKey) }}<template v-if="status.currentStep"> ({{ stepLabel(status.currentStep) }})</template>

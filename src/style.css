@@ -1,5 +1,116 @@
 @import 'tailwindcss';
 
+/* E’TIQOD (rebrand 12.2026). The brand's face for tools and text is Noto Sans; it is kept
+   here (public/fonts, OFL) so no outside host is asked for it. */
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/noto-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/noto-latin-ext.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/noto-cyrillic.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+/* The palette. brand-600 is the book's Soft Emerald and brand-800 its Deep Forest;
+   gold-300 is Champagne Gold, gold-600 Bronze. Gold is for the dark green ground — on
+   white it is too light for text, there gold-700 stands in for it.
+   ONE MEANING PER COLOUR: brand = chosen, pressed, focused, a link; amber = a warning;
+   emerald = done; rose = an error or a deletion. The accent used to be amber as well, so
+   a warning and a button looked the same.
+   The grays are warmed towards the brand's ivory, and gray-400/500 are dark enough to be
+   read as small text (4.5:1 on white). */
+@theme {
+  --font-sans: 'Noto Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-brand-50: #eff4f1;
+  --color-brand-100: #dce7e2;
+  --color-brand-200: #bdd0c8;
+  --color-brand-300: #91a99a;
+  --color-brand-400: #648a7c;
+  --color-brand-500: #42705f;
+  --color-brand-600: #31594c;
+  --color-brand-700: #2a4d42;
+  --color-brand-800: #244539;
+  --color-brand-900: #1a332a;
+  --color-brand-950: #10211b;
+
+  --color-gold-50: #fbf7ed;
+  --color-gold-100: #f4ebd6;
+  --color-gold-300: #d7be8a;
+  --color-gold-500: #b0905a;
+  --color-gold-600: #8a6c3c;
+  --color-gold-700: #7a5e32;
+
+  --color-ivory: #f6f2e8;
+  --color-canvas: #faf8f3;
+
+  --color-gray-50: #f8f6f1;
+  --color-gray-100: #f0ede5;
+  --color-gray-200: #e2ded3;
+  --color-gray-300: #cbc6b8;
+  --color-gray-400: #6d7169;
+  --color-gray-500: #5c615a;
+  --color-gray-600: #4c514b;
+  --color-gray-700: #393f3a;
+  --color-gray-800: #272d29;
+  --color-gray-900: #18201c;
+}
+
+/* What the browser draws by itself: selection, caret, focus, scrollbars. */
+html {
+  accent-color: var(--color-brand-600);
+  caret-color: var(--color-brand-600);
+  scrollbar-color: var(--color-gray-300) transparent;
+}
+::selection {
+  background: var(--color-gold-300);
+  color: var(--color-brand-950);
+}
+/* In the base layer, so a field with its own focus ring (.input) keeps only that one. */
+@layer base {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  .on-forest {
+    caret-color: var(--color-gold-300);
+    scrollbar-color: rgb(246 242 232 / 0.25) transparent;
+  }
+  .on-forest :where(a, button, input):focus-visible {
+    outline-color: var(--color-gold-300);
+    outline-offset: -2px;
+  }
+}
+
+/* The date picker (flatpickr) ships its own blue. */
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover,
+.flatpickr-day.selected:focus {
+  background: var(--color-brand-600);
+  border-color: var(--color-brand-600);
+}
+.flatpickr-day.today {
+  border-color: var(--color-gold-300);
+}
+.flatpickr-day.today:hover {
+  background: var(--color-brand-50);
+  border-color: var(--color-brand-600);
+  color: inherit;
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -64,11 +175,41 @@ select {
     @apply bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(16,24,40,0.04)];
   }
 
+  /* A search box: the glass, the field and, on a phone, the whole row. */
+  .search {
+    @apply relative w-full sm:w-64;
+  }
+
+  /* A link on the dark green menu. */
+  .nav-link {
+    @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg text-sm text-ivory/85 transition-colors hover:bg-white/[0.07] hover:text-white;
+  }
+  .nav-link-on {
+    @apply bg-white/[0.13] text-white font-semibold;
+  }
+  .nav-icon {
+    @apply w-4 h-4 shrink-0 text-ivory/55;
+  }
+  .nav-link-on .nav-icon {
+    @apply text-gold-300;
+  }
+
+  /* A text link inside a page. */
+  .link {
+    @apply font-medium text-brand-600 underline decoration-brand-200 underline-offset-2 hover:text-brand-800 hover:decoration-brand-600;
+  }
+
+  /* A table wider than its card scrolls inside it. `relative` keeps the hidden labels of
+     its buttons (.sr-only is absolute) from widening the page itself. */
+  .card.overflow-x-auto {
+    @apply relative;
+  }
+
   .label {
     @apply block text-xs font-medium text-gray-500 mb-1;
   }
   .input {
-    @apply w-full h-9 bg-white border border-gray-200 rounded-xl px-3 text-sm text-gray-900 placeholder:text-gray-400 transition-colors focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 disabled:opacity-50 disabled:bg-gray-50;
+    @apply w-full h-9 bg-white border border-gray-200 rounded-xl px-3 text-sm text-gray-900 placeholder:text-gray-400 transition-colors focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20 disabled:opacity-50 disabled:bg-gray-50;
   }
   textarea.input {
     @apply h-auto py-2 leading-relaxed;
@@ -77,7 +218,7 @@ select {
     @apply h-8 rounded-lg px-2.5 text-xs;
   }
   .checkbox {
-    @apply w-4 h-4 rounded border-gray-300 text-amber-600 accent-amber-600 focus:ring-amber-500;
+    @apply w-4 h-4 rounded border-gray-300 accent-brand-600;
   }
 
   .btn {
@@ -87,13 +228,13 @@ select {
     @apply h-8 px-2.5 rounded-lg text-xs gap-1.5;
   }
   .btn-primary:not(.nazorat *) {
-    @apply bg-amber-600 text-white hover:bg-amber-700;
+    @apply bg-brand-600 text-white hover:bg-brand-800;
   }
   .btn-secondary {
     @apply bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 hover:border-gray-300;
   }
   .btn-ghost:not(.nazorat *) {
-    @apply text-gray-500 hover:text-gray-900 hover:bg-gray-100;
+    @apply text-brand-700 hover:text-brand-900 hover:bg-brand-50;
   }
   .btn-danger {
     @apply bg-rose-600 text-white hover:bg-rose-700;
@@ -122,6 +263,9 @@ select {
   }
   .chip-blue {
     @apply bg-sky-50 text-sky-700;
+  }
+  .chip-brand {
+    @apply bg-brand-50 text-brand-700;
   }
   .chip-violet {
     @apply bg-violet-50 text-violet-700;
@@ -158,25 +302,28 @@ select {
   .scroll-x {
     @apply overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
   }
+  .scroll-x > .seg-btn {
+    @apply shrink-0 whitespace-nowrap;
+  }
 
   /* A row of one-tap filters (a trip's days): the chosen one is filled. */
   .filter-chip {
     @apply shrink-0 h-8 min-w-8 px-2.5 rounded-lg text-xs font-medium text-gray-600 bg-white border border-gray-200 whitespace-nowrap transition-colors hover:border-gray-300 hover:text-gray-900;
   }
   .filter-chip-on {
-    @apply bg-amber-600 border-amber-600 text-white hover:text-white hover:border-amber-600;
+    @apply bg-brand-600 border-brand-600 text-white hover:text-white hover:border-brand-600;
   }
 
   /* The choices inside a dropdown panel. */
   .menu-head {
-    @apply px-2.5 pt-2 pb-1 text-[11px] font-semibold text-gray-400 uppercase tracking-wider;
+    @apply px-2.5 pt-2 pb-1 text-xs font-semibold text-gray-500;
   }
   .menu-item {
     @apply w-full flex items-center gap-2 h-8 px-2.5 rounded-lg text-sm text-gray-700 text-left transition-colors hover:bg-gray-100 hover:text-gray-900;
   }
 
   .spinner {
-    @apply w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin;
+    @apply w-6 h-6 border-2 border-brand-600 border-t-transparent rounded-full animate-spin;
   }
   .empty {
     @apply py-12 text-center text-sm text-gray-400;
@@ -184,4 +331,9 @@ select {
   .error-text {
     @apply text-xs text-rose-600;
   }
+}
+
+/* The cross a browser draws in a filled search box: its own blue is unreadable on green. */
+.on-forest input::-webkit-search-cancel-button {
+  filter: grayscale(1) invert(1) brightness(1.6);
 }

@@ -12,7 +12,7 @@
       <div v-else class="card divide-y divide-gray-100">
         <div v-for="v in videos" :key="v.category" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <div class="flex items-center gap-3 min-w-0 w-full sm:w-64 sm:shrink-0">
-            <div class="w-9 h-9 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <div class="w-9 h-9 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
               <font-awesome-icon icon="video" class="w-3.5 h-3.5" />
             </div>
             <div class="min-w-0">

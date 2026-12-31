@@ -1,24 +1,25 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-    <div class="card w-full max-w-sm p-7">
-      <div class="flex flex-col items-center gap-3 mb-6">
-        <img src="/logo.svg" alt="" class="w-12 h-12 rounded-full border border-amber-300/60 p-0.5" />
-        <h1 class="text-xl font-semibold tracking-tight text-gray-900">Etihad</h1>
+  <div class="login relative min-h-screen flex items-center justify-center bg-brand-800 px-4 py-8">
+    <div class="login-pattern absolute inset-0" aria-hidden="true"></div>
+
+    <div class="relative w-full max-w-sm rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(16,33,27,0.45)]">
+      <div class="bg-brand-800 flex justify-center py-9">
+        <h1><img src="/brand/logo-h-gold.svg" alt="E’TIQOD" width="224" height="62" class="w-56 h-auto" /></h1>
       </div>
 
-      <form @submit.prevent="handleLogin" class="space-y-4">
+      <form class="space-y-4 p-7 bg-white" @submit.prevent="handleLogin">
         <div>
-          <label class="label">Login</label>
-          <input v-model="username" type="text" required autocomplete="username" class="input h-10" />
+          <label class="label" for="login-user">Login</label>
+          <input id="login-user" v-model="username" type="text" required autofocus autocomplete="username" autocapitalize="none" class="input h-11" />
         </div>
         <div>
-          <label class="label">Parol</label>
-          <input v-model="password" type="password" required autocomplete="current-password" class="input h-10" />
+          <label class="label" for="login-pass">Parol</label>
+          <input id="login-pass" v-model="password" type="password" required autocomplete="current-password" class="input h-11" />
         </div>
 
-        <p v-if="error" class="error-text">{{ error }}</p>
+        <p v-if="error" class="error-text" role="alert">{{ error }}</p>
 
-        <button type="submit" :disabled="loading" class="btn btn-primary w-full h-10">
+        <button type="submit" :disabled="loading" class="btn btn-primary w-full h-11">
           {{ loading ? 'Kirish...' : 'Kirish' }}
         </button>
       </form>
@@ -56,3 +57,12 @@ async function handleLogin() {
   }
 }
 </script>
+
+<style scoped>
+/* The brand's girih, Champagne Gold on Deep Forest. It stays around the card: letters and
+   the logo never lie on it. */
+.login-pattern {
+  background: url('/brand/naqsh-forest-gold.svg') center / 140px;
+  opacity: 0.3;
+}
+</style>

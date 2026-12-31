@@ -21,7 +21,7 @@
         <button v-for="d in days" :key="d.key" type="button" class="filter-chip tabular-nums relative" :class="{ 'filter-chip-on': day === d.key }"
           :title="d.title" @click="day = day === d.key ? null : d.key">
           {{ d.chip }}
-          <span v-if="d.today" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          <span v-if="d.today" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-gold-500"></span>
         </button>
       </div>
       <div class="ml-auto flex items-center gap-2">
@@ -67,7 +67,7 @@
               v-for="p in g.posts"
               :key="p.id"
               class="group flex items-start gap-3 px-4 py-2.5 border-b border-gray-100 cursor-pointer transition-colors"
-              :class="sel.has(p.id) ? 'bg-amber-50/70' : 'hover:bg-gray-50/80'"
+              :class="sel.has(p.id) ? 'bg-brand-50' : 'hover:bg-gray-50/80'"
               @click="emit('open', p)"
             >
               <TickBox class="mt-0.5" :state="sel.has(p.id) ? 'all' : 'none'" :label="'Tanlash'" @tick="sel.toggle(p.id, $event)" />
@@ -219,7 +219,7 @@ type Place = Section | 'kun'
 const bySection = computed(() => props.kind === 'template' && !!props.sections)
 const PLACES = computed<Place[]>(() => [...sectionOrder(props.dayMap ?? DEFAULT_MAP), 'kun'])
 const DOT: Record<Place, string> = {
-  oldin: 'bg-sky-500', madina: 'bg-emerald-500', makka: 'bg-amber-500', qaytish: 'bg-violet-500', kun: 'bg-gray-400',
+  oldin: 'bg-sky-500', madina: 'bg-emerald-500', makka: 'bg-gold-500', qaytish: 'bg-violet-500', kun: 'bg-gray-400',
 }
 
 function placeOf(p: Post): { place: Place; k: number; key: string } {

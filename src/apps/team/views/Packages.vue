@@ -2,7 +2,7 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <h1 class="page-title">Paketlar</h1>
+        <h1 class="page-title">Paket shablonlari</h1>
         <div class="flex items-center gap-3">
           <label v-if="data" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
             <ToggleSwitch :model-value="data.enabled" :disabled="busy" @update:model-value="toggle" />

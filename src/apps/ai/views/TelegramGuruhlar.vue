@@ -2,7 +2,7 @@
   <AppShell>
     <div class="page">
       <div class="page-head">
-        <h1 class="page-title">Telegram guruhlar</h1>
+        <h1 class="page-title">Guruhlarni ochish</h1>
         <button class="btn btn-secondary" :disabled="loading" @click="load">
           <font-awesome-icon icon="arrows-rotate" class="w-3.5 h-3.5" />
           Yangilash
@@ -17,9 +17,9 @@
 
       <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <button v-for="p in packages" :key="p.id" type="button"
-          class="card p-4 text-left flex items-center gap-3 transition-colors hover:border-sky-300"
+          class="card p-4 text-left flex items-center gap-3 transition-colors hover:border-brand-300"
           @click="openPkg(p)">
-          <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
             <font-awesome-icon icon="paper-plane" class="w-4 h-4" />
           </div>
           <div class="min-w-0 flex-1">
